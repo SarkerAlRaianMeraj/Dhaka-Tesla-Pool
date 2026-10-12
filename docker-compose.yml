@@ -56,6 +56,19 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # One-shot demo seed (D36). Sits between migrations and the API, so a fresh
+  # volume boots straight into the reviewable scenario. It is a no-op that exits 0
+  # unless SEED_DEMO_SCENARIO=true, so the stack comes up identically either way,
+  # and it refuses NODE_ENV=production without --force.
+  seed:
+    <<: *backend
+    environment: *backend-env
+    command: ["node", "dist/database/seed.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
   api:
     <<: *backend
     restart: unless-stopped
@@ -65,7 +78,7 @@ services:
     ports:
       - "${API_PORT:-3000}:3000"
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
     healthcheck:
       test:

@@ -6,7 +6,7 @@ A ride-pooling MVP: passengers request multi-seat rides, a driver's Tesla can se
 
 > **Repository authorship.** The first 23 commits, up to and including the Phase 1 course-standards merge, were authored under a second GitHub account (`sania1234567890`) used during early development. Every commit from this point on is authored by `SarkerAlRaianMeraj`. History was deliberately not rewritten, because re-authoring would have invalidated every existing commit hash and the merge structure for no benefit to the code.
 
-> **Project status — Phases 0–7 complete (hardening and isolation).** Sign up, sign in, and land on a role-aware home screen; the eight Dhaka zones are served by the API. A passenger can price a journey, request a ride, list their rides, open one, join a matching pool, watch it move through arrival, departure and completion, settle by Cash or TeslaPay, and rate the driver. A driver can register the Tesla they drive, toggle its availability, see only the requests it can serve, claim seats into a pool up to the Tesla's capacity, and drive the pool through its lifecycle. Phase 7 closes the cross-cutting layer underneath all of it: one error envelope, request-id access logging, and a global rate limit. See [`PROJECT_PLAN.md`](PROJECT_PLAN.md) for the phase-by-phase delivery plan and its acceptance gates.
+> **Project status — Phases 0–8 complete (reproducibility and delivery).** Sign up, sign in, and land on a role-aware home screen; the eight Dhaka zones are served by the API. A passenger can price a journey, request a ride, list their rides, open one, join a matching pool, watch it move through arrival, departure and completion, settle by Cash or TeslaPay, and rate the driver. A driver can register the Tesla they drive, toggle its availability, see only the requests it can serve, claim seats into a pool up to the Tesla's capacity, and drive the pool through its lifecycle. Phase 7 closes the cross-cutting layer underneath all of it: one error envelope, request-id access logging, and a global rate limit. Phase 8 makes the whole system reproducible: a demo seed drives the real services to build the brief's cast and a workable pooled scenario, and Compose runs the migrations and then that seed before the API, so an empty machine reaches a populated demo with one command. See [`PROJECT_PLAN.md`](PROJECT_PLAN.md) for the phase-by-phase delivery plan and its acceptance gates.
 >
 > *How Phase 2 was verified:* both apps build and lint clean; the three fares PRD §6.2 publishes are produced exactly from the seeded zone coordinates (35700, 33000, and 37950 poysha, with 34560 pooled); `POST /rides/quote` was confirmed against the database to write no rows, repeatedly; the schema's constraints were confirmed behaviourally rather than by reading `CREATE TABLE`, so an unknown status, a same-zone request, and 9 seats are all refused by PostgreSQL itself; another passenger's ride returns 404 rather than 403, and cancelling twice returns 409. The interactive browser pass — register → sign in → dashboard → price → request → list → detail → cancel → sign out — was run in headless Chrome and every screen, fare, and status was confirmed against the rendered DOM, including that the session cookie is not readable by scripts.
 >
@@ -16,7 +16,9 @@ A ride-pooling MVP: passengers request multi-seat rides, a driver's Tesla can se
 >
 > *How Phase 7 was verified:* the backend builds and lints clean, with 22 unit tests and 18 e2e tests across three suites green. The hardening slice was then exercised against the live API on the test database rather than read from the code. **342 assertions** across the full route matrix confirm isolation at every endpoint: anonymous callers get 401 and signed-in callers in the wrong role get 403 on every protected route; a second passenger gets 404 for every read and write on a ride they do not own and never sees it in their own list; wallet balances are per account; the driver's request feed and the passenger's ride view carry no other account's identity; and a duplicate plate is refused 409. Every error shape — 400 validation, 401, 403, 404 and 409 — was confirmed to carry the same envelope (`statusCode`, `code`, `message`, `method`, `path`, `requestId`, `timestamp`). A second run with a deliberately small ceiling proved the limiter: `GET /health` was never throttled across repeated calls, a route's sixth request was refused 429 with code `TOO_MANY_REQUESTS` and a `Retry-After` header, and the credentials tier outlasted the global one before refusing the eleventh attempt. The access log was then read back to confirm that a valid `x-request-id` is echoed and logged verbatim while a value with illegal characters is replaced with a fresh UUID. Phase 7 changes no frontend file: the envelope only *adds* fields and keeps `message`'s existing type, so `frontend/lib/apiClient.ts` needed no change.
 >
-> *Not yet verified:* Docker Compose, which cannot run on this machine and is deferred to Phase 8; and Phase 3's half of E2, the guard that only lets a Tesla whose zones overlap a request's corridors take it, which cannot be exercised until Phase 4 assigns rides to a Tesla (D26).
+> *How Phase 8 was verified:* both apps build and lint clean with 22 unit tests green. The seed was exercised against a throwaway database rather than read: a fresh database was migrated and seeded, and the resulting scenario was asserted over the live API in **31 checks** — every demo account signs in, Nusrat's completed ride shows the discounted Tk 345.60 with its TeslaPay payment and five-star rating, Rafiq's shows Tk 324.00 by cash rated four, Shirin's ride sits `ACCEPTED` with its estimate frozen at Tk 379.50, Bullet is online with a 4.5 average over two ratings, and the pool manifest shows Shirin at 1 of 3 seats. The seeded pool was then driven forward live — a second passenger joined (2 of 3), the driver arrived and started, and every fare was recomputed at `STARTED` to the discounted figures — which is what makes the scenario *workable* rather than merely present. The seed's safety rails were exercised too: it is a no-op without `SEED_DEMO_SCENARIO=true`, refuses `NODE_ENV=production` without `--force` (exit 1), and exits unchanged on a second run.
+>
+> *Not yet verified:* `docker compose up` on a Docker-only machine (NFR-5), which cannot run here because Docker is not installed — what is verified is the path the containers run (migrations, then the compiled seed against a fresh database) plus a static review of the Compose graph and both Dockerfiles; the container run itself is deferred to the reviewer's machine, as `PROJECT_PLAN.md` §"Docker truth" allows.
 >
 > *Security review after Phase 2:* Phases 0–2 were audited once Phase 2 had merged. Three findings were accepted and fixed — the API would start under `NODE_ENV=production` using this repository's placeholder `JWT_SECRET` (D24), the passenger-only role guard had been written but never applied to any endpoint, and two simultaneous cancellations could both succeed and leave duplicate rows in the status history (D25). Each was reproduced against the running system before and after the fix; the cancellation defect was confirmed by firing eight concurrent requests and then by reverting the fix and watching it fail. A global error envelope and rate limiting were considered and deliberately left to Phase 7, and an open-ride cap plus ride-list pagination were deferred because they need a product decision the PRD does not contain. See `AI_USAGE.md`. Both deferred items landed in Phase 7 (D33–D35).
 
@@ -70,15 +72,47 @@ down (D20).
 
 ```bash
 cp .env.example .env          # fill in POSTGRES_PASSWORD and JWT_SECRET
+# set SEED_DEMO_SCENARIO=true in .env to boot into the demo instead of an empty database
 docker compose up --build
 ```
 
-The stack brings up PostgreSQL, runs migrations as a one-shot service, then starts the API and the web app. API: `http://localhost:3000/api/v1` · Web: `http://localhost:3001`.
+One command brings up the whole stack from nothing: PostgreSQL, a one-shot service that
+applies migrations, a one-shot service that seeds the demo scenario, then the API and the
+web app. API: `http://localhost:3000/api/v1` · Web: `http://localhost:3001`.
+
+The seed is off unless `SEED_DEMO_SCENARIO=true`. When it is on it is safe to re-run — it
+recognises the accounts it already created and exits without changing anything, so a second
+`docker compose up` against a persisted volume is a no-op — and it refuses to run under
+`NODE_ENV=production` without `--force`. The scenario, its credentials, and the same seed
+run without Docker are below.
 
 The API refuses to boot when `NODE_ENV=production` and `JWT_SECRET` is still the
 `.env.example` placeholder or is shorter than 32 characters. Both of those values
 are published in this repository, so neither can safely sign a real session
 cookie (D24).
+
+## Demo credentials
+
+With `SEED_DEMO_SCENARIO=true`, the seed builds the brief's cast with one shared
+password: **`DhakaDemo123`**.
+
+| Role | Email | In the demo |
+|---|---|---|
+| Driver | `jashim@pool.test` | owns Bullet `DHAKA-TAXI-01`, 3 seats, online; a 4.5 average over two ratings |
+| Passenger | `nusrat@pool.test` | a completed pooled trip at Tk 345.60, paid by TeslaPay, rated the driver 5 |
+| Passenger | `rafiq@pool.test` | the second seat in that trip at Tk 324.00, paid in cash, rated 4 |
+| Passenger | `shirin@pool.test` | waiting in a fresh open pool, 1 of 3 seats |
+
+Every number above is produced by the real services — the fares are what the fare
+engine computes (PRD §6.2), not constants written into the seed — and the open pool
+is live, so a reviewer can join it, drive it through arrival, departure and
+completion, and watch the discount recompute at `STARTED`. The seed runs as a
+one-shot Compose service; to run it by hand after a local `npm run migration:run`:
+
+```bash
+cd backend
+SEED_DEMO_SCENARIO=true npm run seed
+```
 
 ## Common commands
 
@@ -90,6 +124,7 @@ cookie (D24).
 | `npm test` | Backend unit tests |
 | `npm run test:e2e` | Backend end-to-end tests (needs a reachable test database) |
 | `npm run migration:run` | Apply pending migrations |
+| `npm run seed` | Seed the demo scenario (needs `SEED_DEMO_SCENARIO=true`) |
 
 ## Documentation
 
@@ -194,4 +229,4 @@ keys (D16), migrations instead of `synchronize` (D17), no `express-session` (D18
 Tailwind 4's CSS-first config (D19), the web app on 3001 (D20), and identity owned
 by the auth module (D21). Deviations are decisions, not accidents.
 
-Demo credentials, screenshots, API overview, deployment link, and the demonstration video are added as the phases land; the README checklist in the brief §7.5 is satisfied before `release/v1.0.0` is cut.
+Demo credentials are documented under [Demo credentials](#demo-credentials); screenshots, the API overview, the deployment link, and the demonstration video are added as the remaining phases land, and the README checklist in the brief §7.5 is satisfied before `release/v1.0.0` is cut.

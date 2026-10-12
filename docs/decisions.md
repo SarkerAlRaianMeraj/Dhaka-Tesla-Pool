@@ -1,6 +1,6 @@
 # Decisions — Dhaka Tesla Pool
 
-**Status:** Phases 0–7 complete. Each decision records what was chosen, the realistic alternative, why the choice fits a ride-pooling MVP, and what would make us change it. Product-level versions of these rules live in `PRD_Dhaka_Tesla_Pool.md` §6.
+**Status:** Phases 0–8 complete. Each decision records what was chosen, the realistic alternative, why the choice fits a ride-pooling MVP, and what would make us change it. Product-level versions of these rules live in `PRD_Dhaka_Tesla_Pool.md` §6.
 
 The course standards (`backend/rules.md`, `frontend/rules.md`) are the source of truth for day-to-day structure and style. D16–D21 record every place this codebase deliberately departs from them; the README points here rather than restating them, so the list cannot drift.
 
@@ -242,6 +242,19 @@ Two endpoints are worth hammering and every authenticated read is work: `registe
 - **Why it is in memory, and what that costs.** Counters live in the process, which is exact for the single instance the MVP runs (D8) and *approximate* the moment the API is replicated: N replicas allow roughly N times the ceiling until a shared store is introduced. That is stated here rather than hidden, and it is the same single-node assumption the in-process matching sweep already makes.
 - **Why the tracker is the address, not the user.** The guard runs before authentication, so no principal exists yet; per-address is the honest description of what is actually being counted.
 - **Cost:** everyone behind one NAT shares a budget, and the credentials ceiling is fixed in code because a decorator argument cannot read configuration (the global tier is the one a deployment tunes). Both are acceptable at MVP scale, and both disappear with a keyed, shared store.
+
+### D36 — The demo seed is a one-shot service that drives the real services, and it refuses production
+
+A demo scenario has to survive two different kinds of scrutiny: a reviewer who
+wants to see every screen populated, and an operator running `docker compose up`
+twice on the same volume. A row-inserting script satisfies the first and quietly
+fails the second, and it drifts from the code that actually prices a ride.
+
+- **Chosen:** `backend/src/database/seed.ts` boots the real `AppModule` as an application context and calls the same services the API calls (`AuthService`, `TeslaService`, `RideService`, `PaymentService`, `RatingService`). Compose runs it as a one-shot `seed` service between `migrate` and `api`; the API waits for the seed to *complete successfully*, so a failing seed stops the stack instead of being ignored. The flag is off by default, so a container only seeds when the operator asks.
+- **Why drive the services instead of inserting rows.** A pool is not a row — it is a sequence of locked claims and lifecycle steps whose whole point is that occupancy, the frozen fare, the balance debit and the audit trail move together (D4, D13, D25). Hand-written `INSERT`s would reproduce each of those rules by hand and eventually disagree with the code that enforces them, and a demo whose numbers contradict the fare engine is worse than no demo. The scenario's fares are therefore *produced*: Nusrat Tk 345.60 and Rafiq Tk 324.00 in a completed shared pool, and Shirin's estimate frozen at Tk 379.50 (PRD §6.2) are what the engine computed, never constants in the script.
+- **Why it is idempotent.** The seed recognises the demo driver's deterministic address and exits 0 without touching anything, so `docker compose up` on a persisted volume is safe to repeat. A run interrupted part-way is recovered by dropping and re-migrating, which is also what the Docker path does from a fresh volume.
+- **Why production is refused.** `NODE_ENV=production` with the flag on is refused unless `--force` is passed, so a stray `SEED_DEMO_SCENARIO=true` cannot quietly plant demo accounts on a real deployment. The guard is checked before any database connection, using the same `buildConfiguration` the API uses.
+- **Cost:** the API now waits on one more one-shot container, and the seed assumes migrations have already run — the Compose graph enforces the order and `npm run seed` documents it. The demo's emails and its one shared password are published in the README on purpose; they are credentials for a throwaway scenario, not for anything real.
 
 ## Trade-offs we are knowingly accepting
 

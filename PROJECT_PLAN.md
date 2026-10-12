@@ -18,7 +18,7 @@ Every phase ships something you can click through in a browser. No feature work 
 | 5 | Lifecycle, audit & final fare | `feature/ride-lifecycle`, `feature/fare-finalisation`, `feature/history-audit` | Arrive → Start → Complete; final fares with sharing discount; timeline reconstructs everything | build, lint, click-through |
 | 6 | Money & trust | `feature/payment-teslapay`, `feature/rating` | Cash or TeslaPay settlement with top-up; driver rating | build, lint, click-through |
 | 7 | Hardening & isolation | `feature/access-control-audit`, `feature/logging-security` | Cross-account attempts refused everywhere; error envelope; request-id logging | build, lint, click-through |
-| 8 | Reproducibility & delivery | `feature/docker-compose`, `feature/seed-demo` | One command from an empty machine to a migrated, seeded demo | build, lint, click-through |
+| 8 ✅ | Reproducibility & delivery | `feature/docker-compose`, `feature/seed-demo` | One command from an empty machine to a migrated, seeded demo | build, lint, click-through |
 | 9 | **Testing** | `feature/test-capacity`, `feature/test-lifecycle`, `feature/test-isolation`, `feature/test-concurrency` | The six required behaviours, including a genuinely overlapping concurrent claim race | all suites green |
 | 10 | Docs, deploy & release | `feature/docs-architecture`, `feature/readme-ai-usage`, `feature/scaling-bonus` → `pre-release` → `release/v1.0.0` | Architecture, ERD, decisions, scaling reasoning, README with justification, deployment, release cut | submission checklist walked item by item |
 
@@ -120,6 +120,31 @@ The phase row names three things — cross-account attempts refused everywhere, 
 - **Isolation was already enforced**, route by route, from Phase 1 onward: the acting account comes from the token, never from the request. Phase 7's work was therefore to *prove* it rather than to add it, which is what "exhaustive" in NFR-1 asks for — a live assertion matrix over every endpoint (anonymous 401, wrong-role 403, cross-account 404, no identity leak in the feed).
 - **The envelope and logging** are `common/filters/all-exceptions.filter.ts` and the two middlewares in `common/middleware/`, recorded as D33 and D34.
 - **The rate limit** — `@nestjs/throttler` as a global guard — is the part the row did not name but the security review assigned here and `AI_USAGE.md` recorded. It is the one place Phase 7 changed the dependency list, and it is why this phase's verification includes a limiter probe and not only the isolation matrix (D35).
+
+## What Phase 8 turned out to be
+
+The phase row names a delivery outcome — one command from an empty machine to a
+migrated, seeded demo — and it is delivered as two slices in the order the branches
+list them: the seed (`feature/seed-demo`), then the Compose wiring
+(`feature/docker-compose`).
+
+- **The seed drives the real services rather than inserting rows.** It boots the
+  `AppModule` as an application context and calls the same `AuthService`,
+  `TeslaService`, `RideService`, `PaymentService` and `RatingService` the API calls,
+  so the scenario's fares are the fare engine's output and cannot drift from it. The
+  brief's cast is fixed (Jashim/Bullet, Nusrat, Rafiq, Shirin) and no `user1`/`driver1`
+  appears. Recorded as D36.
+- **Compose gains one service and one dependency edge.** A one-shot `seed` service
+  runs after `migrate` and before `api`; the API now waits on the seed
+  (`service_completed_successfully`) instead of on the migration directly, so the
+  ordering is `db → migrate → seed → api → web`. The seed exits 0 without touching the
+  database when `SEED_DEMO_SCENARIO` is false, so the edge is harmless either way.
+- **Docker truth is unchanged.** `docker compose up` still cannot be run on the
+  development machine, which has no Docker. What is verified is the path the containers
+  run — migrations then the compiled seed against a fresh database, asserted over the
+  live API — plus a static review of the Compose graph and both Dockerfiles. The
+  container run itself is the reviewer's final click-through, as §"Docker truth" (rule 5)
+  allows.
 
 ## Acceptance
 
