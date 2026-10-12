@@ -18,6 +18,10 @@ export type AppConfiguration = {
     secret: string;
     expiresIn: string;
   };
+  security: {
+    rateLimitTtlMs: number;
+    rateLimitMax: number;
+  };
   seed: {
     demoScenario: boolean;
   };
@@ -43,6 +47,10 @@ export function buildConfiguration(
     jwt: {
       secret: env.JWT_SECRET,
       expiresIn: env.JWT_EXPIRES_IN,
+    },
+    security: {
+      rateLimitTtlMs: env.RATE_LIMIT_TTL_MS,
+      rateLimitMax: env.RATE_LIMIT_MAX,
     },
     seed: {
       demoScenario: env.SEED_DEMO_SCENARIO === 'true',

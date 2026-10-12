@@ -1,6 +1,6 @@
 # Decisions — Dhaka Tesla Pool
 
-**Status:** Phase 1 complete. Each decision records what was chosen, the realistic alternative, why the choice fits a ride-pooling MVP, and what would make us change it. Product-level versions of these rules live in `PRD_Dhaka_Tesla_Pool.md` §6.
+**Status:** Phases 0–7 complete. Each decision records what was chosen, the realistic alternative, why the choice fits a ride-pooling MVP, and what would make us change it. Product-level versions of these rules live in `PRD_Dhaka_Tesla_Pool.md` §6.
 
 The course standards (`backend/rules.md`, `frontend/rules.md`) are the source of truth for day-to-day structure and style. D16–D21 record every place this codebase deliberately departs from them; the README points here rather than restating them, so the list cannot drift.
 
@@ -216,9 +216,37 @@ The Kinetic Glass Rails brief is written at the CSS layer: OKLCH tokens, three r
 - **Alternative considered:** a periodic background sweep that withdraws stale `MATCHED` rows without coupling reconciliation to each event. Equivalent semantics, more machinery, and a wall-clock window where the status is demonstrably stale with nobody reasonably to blame. The inline call today also means the UI sees the two-step history written in the same request that caused it. The service's scale note keeps this as a recognised future option that would not change what the status *means*.
 - **Cost:** `reconcile` is O(unassigned rides × online Teslas) per event, trivial for the brief's fleet; the note marks the volume where it becomes a background batch. A loser can observe a one-event-stale `MATCHED` only if nothing subsequently triggers a reconcile, and every event that could change the answer calls one.
 
+### D33 — Every failure leaves in one envelope, and a 5xx says nothing
+Nest answers an `HttpException` with `{ statusCode, message, error }`, a `ValidationPipe` failure with `message` as a *string array*, and an unhandled fault with a bare 500 whose body differs again — three shapes for one concept. A client that wants to show the message and quote a request id has to sniff which shape arrived, and reads `undefined` on exactly the 500 that is hardest to reproduce without an id.
+
+- **Chosen:** `common/filters/all-exceptions.filter.ts` catches everything and wraps the response in one `ErrorEnvelope`: `statusCode`, a stable `code`, `message` (`string | string[]`), `method`, `path`, the `requestId`, and an ISO `timestamp`. The `code` is the exception's own when it attaches one, else a status→code map (`BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, `INTERNAL_ERROR`, …).
+- **Why `message` keeps its shape.** Business refusals (E1, E5, …) are single strings a screen shows verbatim, and the validation array is what `frontend/lib/apiClient.ts` already joins. Renaming or nesting it would force a frontend change for no product gain, so the envelope *adds* fields around `message` rather than replacing it — and the frontend needed no change at all to keep working.
+- **Why a 5xx is replaced wholesale.** An internal fault's own words can name a table, a column, or a query. The caller gets one fixed sentence and the id to quote; the real message and stack go to the log, joined by the same id the request-logging middleware wrote (D34).
+- **Alternative considered:** keep the framework shapes and extend them per feature. `error` is an HTTP reason phrase, not a stable machine code, and per-feature shapes are what produced the three in the first place.
+- **Cost:** `code` is new contract that nothing in the frontend branches on yet — today it is for logs, support, and Phase 9. No endpoint attaches a business code yet, so the status map is the common path rather than a relic.
+
+### D34 — A request id is propagated, written down, and not trusted
+An id that only a client can quote is half a control: it lets a passenger name their request but finds nothing server-side that ever wrote the name down. Two middlewares close the loop, and the header they share is attacker-controlled.
+
+- **Chosen:** `RequestIdMiddleware` accepts an incoming `x-request-id` only when it matches `^[A-Za-z0-9._:-]{1,128}$`, otherwise mints a UUID; either way it puts the id on the request and echoes it on the response. `RequestLoggingMiddleware` writes one line per request — `METHOD path status duration rid=<id>` — on the response's `finish` event. The id also appears in the D33 envelope as `requestId`.
+- **Why the value is validated before it is believed.** The header is reflected into a response and a log line. A value containing a newline could forge a second access line, and an unbounded value would bloat every line. A bad value is *discarded and replaced*, not refused, because the request's identity is ours to assign either way — refusing would turn a cosmetic header into a failure mode.
+- **Why the access line is written on `finish`.** The status code and the true duration are only known once the response has flushed; a request that throws still reaches it, because the exception filter writes the response first and `finish` fires after.
+- **What is deliberately not logged.** No body and no headers beyond the id: a request body can carry a password (`POST /auth/login`) and a header can carry a bearer token, so logging either would make the access log a credential store.
+- **Cost:** one log line per request, and the correlation is only as useful as the log retention behind it — which is an operational setting this repository does not own.
+
+### D35 — The rate limiter is global by omission, in memory, and honest about replication
+Two endpoints are worth hammering and every authenticated read is work: `register` and `login` can be brute-forced, and a runaway client can spend the database's time. A limiter was decided against in the Phase 2 security review and assigned to this phase, so it lands here.
+
+- **Chosen:** `@nestjs/throttler` registered once as a global `APP_GUARD`. A loose default (120 requests per minute per address, tunable by `RATE_LIMIT_MAX` / `RATE_LIMIT_TTL_MS`), a tighter credentials tier (`@Throttle(AUTH_THROTTLE)`, 10/minute on `register` and `login`), and `@SkipThrottle()` on `HealthController` so a healthcheck can never be the thing that trips it. The refusal is a `ThrottlerException`, so it leaves in the D33 envelope with code `TOO_MANY_REQUESTS` and the message "Too many requests from this address…".
+- **Why global by omission.** A new route is limited unless it explicitly opts out, the same fail-closed shape as the JWT guard; opting *in* per route is how a route gets forgotten. It also runs before authentication, so a flood of anonymous requests is capped before any token is verified.
+- **Why it is in memory, and what that costs.** Counters live in the process, which is exact for the single instance the MVP runs (D8) and *approximate* the moment the API is replicated: N replicas allow roughly N times the ceiling until a shared store is introduced. That is stated here rather than hidden, and it is the same single-node assumption the in-process matching sweep already makes.
+- **Why the tracker is the address, not the user.** The guard runs before authentication, so no principal exists yet; per-address is the honest description of what is actually being counted.
+- **Cost:** everyone behind one NAT shares a budget, and the credentials ceiling is fixed in code because a decorator argument cannot read configuration (the global tier is the one a deployment tunes). Both are acceptable at MVP scale, and both disappear with a keyed, shared store.
+
 ## Trade-offs we are knowingly accepting
 
 1. **Denormalised pool capacity (D10):** occupancy can drift from the Tesla's current capacity if a capacity were ever editable. It is fixed at registration, so the drift cannot occur today; a trigger would remove the assumption if that ever changes.
 2. **Single-instance deployment:** correctness of seat assignment depends on one database, not on one API instance — the API can be replicated horizontally today. Only migrations are single-flight, enforced by the compose topology.
 3. **Polling:** trades latency for simplicity. Documented as assumption A3.
 4. **Money in integer poysha:** no fractional poysha exist, so rounding rules are explicit and testable, at the cost of not supporting sub-unit pricing.
+5. **In-memory rate limiting (D35):** the counters are per-process, so N API replicas multiply the ceiling until a keyed, shared store is introduced. Exact for the MVP's single instance.

@@ -1,6 +1,6 @@
 # Architecture — Dhaka Tesla Pool
 
-**Status:** Phase 2 complete — identity, session, the zone reference data, and ride requests with server-validated fares are built. This document grows as the system is built; the implementation must match what is documented here, and this file is updated when the architecture changes.
+**Status:** Phases 0–6 complete — identity, sessions, zones, ride requests with server-validated fares, Tesla registration and the matchable feed, pooling with database-enforced capacity, the driver lifecycle, and Cash/TeslaPay settlement with rating. Phase 7 adds the cross-cutting error, logging and rate-limit layer described in §6. This document grows as the system is built; the implementation must match what is documented here, and this file is updated when the architecture changes.
 
 ## 1. System view
 
@@ -27,7 +27,9 @@ Each feature is a folder directly under `src`, holding its module, controller, s
 | Folder | Responsibility | Phase |
 |---|---|---|
 | `config` | Environment validation, typed configuration | 0 |
-| `common/middleware` | Request-id propagation for log correlation | 0 |
+| `common/middleware` | Request-id propagation (sanitised) and the access log | 0, 7 |
+| `common/filters` | The one error envelope every failure leaves in | 7 |
+| `common/throttling.ts` | The rate-limit tiers, in one place | 7 |
 | `common/guards`, `common/decorators` | JWT authentication and the role guard | 0, 1 |
 | `health` | Liveness/readiness probe, including a database ping | 0 |
 | `database` | Shared DataSource options, migration runner, seeds | 0+ |
@@ -60,3 +62,28 @@ Seat assignment is a single database transaction: the pool row is locked, occupa
 - Architecture: this document, §1
 - ERD: `docs/erd.md` (produced with the migrations, Phase 2)
 - Ride/pool lifecycle: `docs/decisions.md` §5 (produced Phase 5)
+
+## 6. Errors, logging and rate limiting
+
+Three cross-cutting concerns that every route shares, added in Phase 7. Each is a global provider rather than a per-controller addition, so a new endpoint inherits all three.
+
+**One error envelope.** `common/filters/all-exceptions.filter.ts` catches everything and answers with the same shape:
+
+```
+{ statusCode, code, message, method, path, requestId, timestamp }
+```
+
+`message` keeps its framework type (`string | string[]`) so the frontend's existing join still works; `code` is stable and machine-readable (`UNAUTHENTICATED`, `CONFLICT`, `TOO_MANY_REQUESTS`, …). A 5xx is replaced with a fixed sentence and its real message and stack go to the log; a 4xx passes its message through. See D33.
+
+**A request id that is written down.** `RequestIdMiddleware` accepts a client-supplied `x-request-id` only when it is short and made of log-safe characters, otherwise mints a UUID, and echoes it on the response. `RequestLoggingMiddleware` writes one `METHOD path status duration rid=…` line when the response finishes. The same id appears in the error envelope, the response header, and the access line, so the id a passenger quotes finds their exact request and no credentials are ever logged. See D34.
+
+**Rate limiting, global by omission.** `@nestjs/throttler` is registered once as a global `APP_GUARD`, so a route is limited unless it opts out with `@SkipThrottle()` — the same fail-closed shape as the JWT guard. The default is loose (120 requests/minute per address, tunable with `RATE_LIMIT_MAX` / `RATE_LIMIT_TTL_MS`), `register` and `login` tighten to ten a minute, and `HealthController` opts out so a healthcheck can never trip it. A refusal is a 429 in the envelope above. The counters are in-process: exact for the single MVP instance, approximate under horizontal scaling (D35).
+
+## 7. Who may read and write what
+
+NFR-1 is enforced in two layers, and the split is deliberate.
+
+- **Role** — `JwtAuthGuard` answers "is this caller signed in", and `RolesGuard` answers "may this role do this", from a `@Roles` decorator on the route. Passenger surfaces (`/rides`, `/wallet`) and driver surfaces (`/tesla`) are disjoint: an anonymous caller gets 401, a signed-in caller in the wrong role gets 403.
+- **Ownership** — the acting account is taken from the verified token (`@CurrentUser`), never from a body or path parameter. Every ride, wallet and Tesla read or write is scoped by that id in the query, so a request for another account's resource returns **404, not 403** — the refusal does not confirm that the row exists.
+
+The one deliberate cross-account read is the driver's pool manifest, which names the passengers aboard because the driver has to know who is in the car. The passenger-facing ride view never carries another member's identity, and the matchable-request feed carries none at all: it lists a request's two zones, never who made it.

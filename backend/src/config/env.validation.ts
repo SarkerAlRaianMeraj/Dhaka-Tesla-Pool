@@ -98,6 +98,19 @@ export class EnvironmentVariables {
   @IsString()
   CORS_ORIGIN: string = 'http://localhost:3001';
 
+  // The global rate limit (D35). Deliberately loose: a coarse backstop for a
+  // runaway client, not a WAF. The credentials routes tighten themselves with
+  // `AUTH_THROTTLE`; see `common/throttling.ts`.
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  RATE_LIMIT_TTL_MS: number = 60_000;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  RATE_LIMIT_MAX: number = 120;
+
   @IsString()
   @IsNotEmpty()
   SEED_DEMO_SCENARIO: string = 'false';

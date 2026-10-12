@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 /**
  * Builds the API exactly as `main.ts` boots it, stopping short of `listen`.
@@ -47,6 +48,10 @@ export async function createApp(): Promise<INestApplication> {
       transformOptions: { enableImplicitConversion: true },
     }),
   );
+  // One error shape for every failure — a validation failure, a business refusal,
+  // a 404, and an unhandled fault alike — carrying the request id. Registered
+  // here, not in `main.ts`, so the e2e suites run the same filter the server does.
+  app.useGlobalFilters(new AllExceptionsFilter());
   app.enableShutdownHooks();
 
   return app;

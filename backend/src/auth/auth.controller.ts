@@ -9,8 +9,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthenticatedUser } from '../common/auth/authenticated-user';
 import { CurrentUser } from '../common/auth/authenticated-user';
+import { AUTH_THROTTLE } from '../common/throttling';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { ACCESS_TOKEN_COOKIE } from './auth.cookie';
 import { AuthService } from './auth.service';
@@ -28,6 +30,7 @@ export class AuthController {
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
+  @Throttle(AUTH_THROTTLE)
   register(@Body() createUserDto: CreateUserDto): Promise<RegisteredUserView> {
     return this.authService.registerUser(createUserDto);
   }
@@ -35,6 +38,7 @@ export class AuthController {
   @Post('login')
   // 200 rather than the 201 a POST returns by default: nothing was created.
   @HttpCode(HttpStatus.OK)
+  @Throttle(AUTH_THROTTLE)
   async login(
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) response: Response,

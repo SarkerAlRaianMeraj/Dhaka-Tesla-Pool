@@ -208,10 +208,6 @@ export class PoolService {
     return { pool: pool === null ? null : await this.buildManifest(pool.id) };
   }
 
-  async getManifestForPool(poolId: string): Promise<PoolManifestView> {
-    return this.buildManifest(poolId);
-  }
-
   private async requireManifest(teslaId: string): Promise<PoolManifestView> {
     const { pool } = await this.getManifest(teslaId);
     if (pool === null) {

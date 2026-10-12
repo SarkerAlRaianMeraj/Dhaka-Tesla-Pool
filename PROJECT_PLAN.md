@@ -113,6 +113,14 @@ time the build runs, not only at Phase 9. This is the second approved exception 
 the no-test-files rule — same shape as Phase 3's `matching.spec.ts`: a rule the
 browser pass cannot confirm by clicking — here, one seat at a time under concurrency.
 
+## What Phase 7 turned out to be
+
+The phase row names three things — cross-account attempts refused everywhere, an error envelope, and request-id logging. It was delivered as written, plus one item the Phase 2 security review had explicitly deferred to it.
+
+- **Isolation was already enforced**, route by route, from Phase 1 onward: the acting account comes from the token, never from the request. Phase 7's work was therefore to *prove* it rather than to add it, which is what "exhaustive" in NFR-1 asks for — a live assertion matrix over every endpoint (anonymous 401, wrong-role 403, cross-account 404, no identity leak in the feed).
+- **The envelope and logging** are `common/filters/all-exceptions.filter.ts` and the two middlewares in `common/middleware/`, recorded as D33 and D34.
+- **The rate limit** — `@nestjs/throttler` as a global guard — is the part the row did not name but the security review assigned here and `AI_USAGE.md` recorded. It is the one place Phase 7 changed the dependency list, and it is why this phase's verification includes a limiter probe and not only the isolation matrix (D35).
+
 ## Acceptance
 
 Each phase's gate plus the MVP acceptance criteria in `PRD_Dhaka_Tesla_Pool.md` §7.2, walked item by item against the brief's §14 submission checklist before `release/v1.0.0` is cut.
