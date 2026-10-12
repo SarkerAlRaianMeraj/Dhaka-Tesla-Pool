@@ -26,11 +26,13 @@ import { RideStatusHistory } from './ride-status-history.entity';
  * exists, and two requests could spell the same place differently and then never
  * match each other. The API still accepts codes; the service resolves them.
  *
- * **The estimate is stored, not recomputed.** `distanceKm` and
+ * **Both fares are stored, not recomputed.** `distanceKm` and
  * `fareEstimatePoysha` are recorded at request time so the price the passenger was
- * shown cannot drift if the fare rule or a zone coordinate is later corrected. The
- * pooled fare is *not* stored, because it depends on occupancy that is unknown until
- * the trip starts (PRD §6.2).
+ * shown cannot drift if the fare rule or a zone coordinate is later corrected.
+ * `fareFinalPoysha` is written once at `STARTED`, when occupancy is final and the
+ * sharing discount can be applied (PRD §6.2); before that it is `null`. Neither
+ * number is ever derived again on a read, so a fare the passenger disputes is
+ * answerable from the row itself rather than from today's rule.
  */
 @Entity('ride_requests')
 @Index('idx_ride_requests_passenger_created', ['passenger', 'createdAt'])
@@ -73,6 +75,15 @@ export class Ride {
    */
   @Column({ type: 'integer', name: 'fare_estimate_poysha' })
   fareEstimatePoysha: number;
+
+  /**
+   * The final, discounted fare, written once at `STARTED` when occupancy is final
+   * (PRD §6.2 step 2). `null` until then: the estimate above is what the passenger
+   * was shown while the trip was still theoretical, and this is what they will be
+   * charged once every member of the pool is known.
+   */
+  @Column({ type: 'integer', name: 'fare_final_poysha', nullable: true })
+  fareFinalPoysha: number | null;
 
   @Column({ type: 'varchar', length: 20, default: RideStatus.REQUESTED })
   status: RideStatus;

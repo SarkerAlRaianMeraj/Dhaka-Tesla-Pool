@@ -7,8 +7,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import {
   isClaimableRideStatus,
+  RIDE_STATUS_LABELS,
   RideStatus,
 } from '../common/enums/ride-status.enum';
+import { estimateFare } from '../ride/fare';
 import { Ride } from '../ride/ride.entity';
 import { RideStatusHistory } from '../ride/ride-status-history.entity';
 import { Tesla } from '../tesla/tesla.entity';
@@ -19,9 +21,12 @@ import {
 } from '../tesla/matching';
 import { ZoneService } from '../zone/zone.service';
 import { PoolMembership } from './pool-membership.entity';
-import { OPEN_POOL_STATUSES } from './pool-status.enum';
+import { OPEN_POOL_STATUSES, PoolStatus } from './pool-status.enum';
 import { Pool } from './pool.entity';
 import { MyPoolView, PoolManifestView, PoolMemberView } from './pool.types';
+
+/** The three driver actions that move a whole pool through the trip (US-D5). */
+export type LifecycleStep = 'arrive' | 'start' | 'complete';
 
 /**
  * The one place a seat is taken or given back (PRD §6.3, SRS FR-C1/NFR-2).
@@ -87,6 +92,45 @@ export class PoolService {
   /** PRD §5.6 / E2, driver-facing half. The passenger's copy lives on the ride. */
   static readonly CANNOT_GO_OFFLINE =
     'You still have assigned passengers on your Tesla. Complete the trip before going offline.';
+
+  /** A lifecycle step with nobody aboard has nothing to advance. */
+  static readonly NO_PASSENGERS =
+    'You have no passengers aboard, so there is no trip to advance.';
+
+  /**
+   * The three driver lifecycle actions, each stated as the statuses it requires
+   * and writes (US-D5). `finalize` marks the one step that prices the trip; the
+   * discount depends on occupancy, and occupancy is final only once the driver
+   * has stopped taking passengers — which `start` is (PRD §6.2 step 2).
+   *
+   * Declared as data rather than three near-identical methods so the gate each
+   * action enforces cannot drift from the history it writes.
+   */
+  private static readonly LIFECYCLE_STEPS: Record<
+    LifecycleStep,
+    { from: RideStatus; to: RideStatus; finalize: boolean; close: boolean }
+  > = {
+    arrive: {
+      from: RideStatus.ACCEPTED,
+      to: RideStatus.DRIVER_ARRIVED,
+      finalize: false,
+      close: false,
+    },
+    start: {
+      from: RideStatus.DRIVER_ARRIVED,
+      to: RideStatus.STARTED,
+      finalize: true,
+      close: false,
+    },
+    complete: {
+      from: RideStatus.STARTED,
+      to: RideStatus.COMPLETED,
+      finalize: false,
+      // The one step that closes the pool, which is what frees the Tesla to open
+      // a fresh one (D12's partial unique index) and lets its driver go offline.
+      close: true,
+    },
+  };
 
   constructor(
     @InjectRepository(Pool)
@@ -164,6 +208,10 @@ export class PoolService {
     return { pool: pool === null ? null : await this.buildManifest(pool.id) };
   }
 
+  async getManifestForPool(poolId: string): Promise<PoolManifestView> {
+    return this.buildManifest(poolId);
+  }
+
   private async requireManifest(teslaId: string): Promise<PoolManifestView> {
     const { pool } = await this.getManifest(teslaId);
     if (pool === null) {
@@ -196,6 +244,160 @@ export class PoolService {
     });
 
     return memberships > 0;
+  }
+
+  async requireOpenPoolForTesla(teslaId: string): Promise<Pool> {
+    const pool = await this.poolRepository.findOne({
+      where: { tesla: { id: teslaId }, status: In(OPEN_POOL_STATUSES) },
+      order: { createdAt: 'DESC' },
+    });
+
+    if (pool === null) {
+      throw new ConflictException(
+        'You have no active pool to perform this action',
+      );
+    }
+
+    return pool;
+  }
+
+  /**
+   * Moves every seat in the driver's open pool through one lifecycle step
+   * (US-D5, PRD §5.3 `G -> H -> I -> J`).
+   *
+   * One method rather than three, because arrive, start and complete differ only
+   * in the status they require, the status they write, and whether the trip is
+   * being priced (see `LIFECYCLE_STEPS`). The correctness argument is identical
+   * for all three: every member moves together, exactly once, under the pool lock.
+   *
+   * ## Why the pool lock, when only rides change
+   *
+   * `STARTED` is the instant a fare stops being an estimate, and it must be the
+   * instant occupancy stops moving. Holding the pool row lock is what makes those
+   * the same instant: a join or accept that is in flight either committed before
+   * this transaction reads the members (and is priced with them) or waits for the
+   * lock and finds the pool no longer open (D13's single serial point).
+   *
+   * ## Why the ride write is a compare-and-set
+   *
+   * The D25 template, applied per member: a ride that is not in `from` is a 409
+   * naming the state it is actually in, rather than a write that silently does
+   * nothing. Because the whole pool moves in one transaction, an out-of-order tap
+   * is refused for every member at once and no ride ends up a state ahead of its
+   * pool. No pessimistic lock is needed on the rides: the pool lock already
+   * serialises every writer that could move them, so the conditional update is a
+   * consistency check rather than a race arbiter.
+   */
+  async advancePoolLifecycle(
+    teslaId: string,
+    step: LifecycleStep,
+  ): Promise<PoolManifestView> {
+    const { from, to, finalize, close } = PoolService.LIFECYCLE_STEPS[step];
+    const pool = await this.requireOpenPoolForTesla(teslaId);
+
+    await this.dataSource.transaction(async (manager) => {
+      // Taken first, so occupancy cannot change between reading the members and
+      // pricing them. `lockPoolRow` is left unlocked-friendly: it joins nothing.
+      await this.lockPoolRow(manager, pool.id);
+
+      const members = await manager.getRepository(PoolMembership).find({
+        where: { pool: { id: pool.id } },
+        relations: { rideRequest: true },
+        order: { createdAt: 'ASC' },
+      });
+
+      if (members.length === 0) {
+        throw new ConflictException(PoolService.NO_PASSENGERS);
+      }
+
+      // PRD §6.2: the discount appears when the Tesla carries two or more
+      // *passengers*, so it is the member count, not the seat count. One rider
+      // holding all three seats is still a solo trip.
+      const pooled = members.length >= 2;
+
+      for (const membership of members) {
+        const ride = membership.rideRequest;
+
+        if (ride.status !== from) {
+          throw PoolService.explainLifecycleConflict(ride.status, step);
+        }
+
+        // Computed before the write so the ride and its membership are priced in
+        // one statement each, from the same figure.
+        const fare = finalize
+          ? estimateFare(Number(ride.distanceKm), pooled)
+          : null;
+
+        const { affected } = await manager.getRepository(Ride).update(
+          { id: ride.id, status: from },
+          {
+            status: to,
+            ...(fare === null ? {} : { fareFinalPoysha: fare.totalPoysha }),
+          },
+        );
+        if (affected !== 1) {
+          // Unreachable under the pool lock, held as an invariant so a future
+          // path that skips the lock cannot silently drop a member.
+          const current = await manager
+            .getRepository(Ride)
+            .findOne({ where: { id: ride.id } });
+          throw PoolService.explainLifecycleConflict(
+            current?.status ?? ride.status,
+            step,
+          );
+        }
+
+        if (fare !== null) {
+          // The pool's copy of the same number, so the pool total the driver sees
+          // is the discounted total the moment the trip starts (PRD D4/§6.2).
+          await manager
+            .getRepository(PoolMembership)
+            .update(
+              { id: membership.id },
+              { passengerFarePoysha: fare.totalPoysha },
+            );
+        }
+
+        await manager.getRepository(RideStatusHistory).save(
+          manager.getRepository(RideStatusHistory).create({
+            ride: { id: ride.id } as Ride,
+            fromStatus: from,
+            toStatus: to,
+          }),
+        );
+      }
+
+      if (close) {
+        await manager
+          .getRepository(Pool)
+          .update({ id: pool.id }, { status: PoolStatus.COMPLETED });
+      }
+    });
+
+    // Re-read after commit so the manifest reflects what was stored, including
+    // the final fares and the pool status.
+    return this.buildManifest(pool.id);
+  }
+
+  /**
+   * The single wording for an out-of-order lifecycle action (US-D5).
+   *
+   * Names the state the trip is actually in, because "you cannot do that" leaves
+   * the driver guessing which of three taps they missed.
+   */
+  private static explainLifecycleConflict(
+    status: RideStatus,
+    step: LifecycleStep,
+  ): ConflictException {
+    return new ConflictException(
+      `This trip is ${RIDE_STATUS_LABELS[status]} and cannot be marked ${
+        PoolService.LIFECYCLE_STEPS[step].to === RideStatus.DRIVER_ARRIVED
+          ? 'arrived'
+          : step === 'start'
+            ? 'started'
+            : 'completed'
+      }`,
+    );
   }
 
   /**
