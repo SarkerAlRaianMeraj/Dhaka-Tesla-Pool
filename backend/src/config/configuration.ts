@@ -1,8 +1,8 @@
-import { EnvironmentVariables } from './env.validation';
+import { EnvironmentVariables, NodeEnv } from './env.validation';
 
 export type AppConfiguration = {
   app: {
-    env: string;
+    env: NodeEnv;
     port: number;
     corsOrigin: string;
   };

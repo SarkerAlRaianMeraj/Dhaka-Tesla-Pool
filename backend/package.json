@@ -21,6 +21,8 @@
     "migration:run": "ts-node -r tsconfig-paths/register src/database/migrate.ts run",
     "migration:revert": "ts-node -r tsconfig-paths/register src/database/migrate.ts revert",
     "migration:show": "ts-node -r tsconfig-paths/register src/database/migrate.ts show",
+    "seed": "ts-node -r tsconfig-paths/register src/database/seed.ts",
+    "seed:dist": "node dist/database/seed.js",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
