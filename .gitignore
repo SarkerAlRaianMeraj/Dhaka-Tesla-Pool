@@ -33,3 +33,6 @@ Thumbs.db
 .vercel/
 .vscode/*
 !.vscode/extensions.json
+
+# R
+*.Rhistory
