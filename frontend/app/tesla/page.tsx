@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth-context";
 import { formatPoysha, formatSeats, formatTimestamp } from "@/lib/format";
 import { firstIssue, teslaRegistrationSchema } from "@/lib/schemas";
 import type {
+  DriverRating,
   MatchableRide,
   MyPool,
   MyTesla,
@@ -66,11 +67,23 @@ const TeslaPage = () => {
   const [isLoadingPool, setIsLoadingPool] = useState(false);
   const [poolError, setPoolError] = useState<string | undefined>(undefined);
 
+  // Phase 6: the driver's own rating average, shown on this profile (US-T1).
+  const [rating, setRating] = useState<DriverRating | null>(null);
+  const [isLoadingRating, setIsLoadingRating] = useState(false);
+  const [ratingError, setRatingError] = useState<string | undefined>(undefined);
+
   // Which row is accepting right now, and why a row's accept failed. Kept per
   // ride id so a refusal lands on the request it concerns instead of a shared
   // error line a driver has to match back up.
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptErrors, setAcceptErrors] = useState<Record<string, string>>({});
+
+  const [lifecycleAction, setLifecycleAction] = useState<
+    "arrive" | "start" | "complete" | null
+  >(null);
+  const [lifecycleError, setLifecycleError] = useState<string | undefined>(
+    undefined,
+  );
 
   // The session decides whether this page exists for the caller at all, so the
   // role check happens here rather than letting four requests come back 403.
@@ -203,6 +216,43 @@ const TeslaPage = () => {
     };
   }, [tesla, fetchPool]);
 
+  /**
+   * The driver's rating aggregate, fetched once the profile exists. It moves
+   * only when passengers finish trips and rate, so it is read on load rather
+   * than polled — a driver mid-shift does not need the number changing on them.
+   */
+  useEffect(() => {
+    if (!tesla) return;
+    let cancelled = false;
+
+    const fetchRating = async (): Promise<void> => {
+      setIsLoadingRating(true);
+      try {
+        const response = await apiClient.get<DriverRating>("/tesla/rating");
+        if (!cancelled) {
+          setRating(response.data);
+          setRatingError(undefined);
+        }
+      } catch (caught) {
+        if (cancelled) return;
+        if (isUnauthorized(caught)) {
+          router.replace("/login");
+          return;
+        }
+        setRatingError(
+          getErrorMessage(caught, "Could not load your rider rating."),
+        );
+      } finally {
+        if (!cancelled) setIsLoadingRating(false);
+      }
+    };
+
+    void fetchRating();
+    return () => {
+      cancelled = true;
+    };
+  }, [tesla, router]);
+
   const handleAccept = async (rideId: string): Promise<void> => {
     setAcceptingId(rideId);
     setAcceptErrors((previous) => ({ ...previous, [rideId]: "" }));
@@ -234,6 +284,32 @@ const TeslaPage = () => {
       }));
     } finally {
       setAcceptingId(null);
+    }
+  };
+
+  const handleLifecycle = async (
+    action: "arrive" | "start" | "complete",
+  ): Promise<void> => {
+    setLifecycleAction(action);
+    setLifecycleError(undefined);
+    try {
+      const response = await apiClient.post<PoolManifest>(
+        `/tesla/pool/${action}`,
+      );
+      if (cancelledRef.current) return;
+      setPool(response.data);
+      await fetchRequests();
+    } catch (caught) {
+      if (cancelledRef.current) return;
+      if (isUnauthorized(caught)) {
+        router.replace("/login");
+        return;
+      }
+      setLifecycleError(
+        getErrorMessage(caught, `Could not mark pool as ${action}.`),
+      );
+    } finally {
+      setLifecycleAction(null);
     }
   };
 
@@ -499,6 +575,45 @@ const TeslaPage = () => {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+          </Panel>
+
+          <Panel as="section" className="animate-rise [animation-delay:60ms]">
+            <div className="flex flex-col gap-2 px-7 py-6">
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Rider rating
+              </h2>
+              <p className="text-sm text-ink/60">
+                {rating && rating.averageStars !== null
+                  ? `Your average across ${rating.ratingCount} ${
+                      rating.ratingCount === 1 ? "rating" : "ratings"
+                    } from completed trips.`
+                  : "No ratings yet."}
+              </p>
+
+              <FormError>{ratingError}</FormError>
+
+              {isLoadingRating ? (
+                <Skeleton className="h-10 w-44" label="Loading your rating" />
+              ) : rating && rating.averageStars !== null ? (
+                <div className="flex items-baseline gap-2.5">
+                  <span className="font-display text-3xl font-semibold tabular-nums text-ink">
+                    {rating.averageStars.toFixed(1)}
+                  </span>
+                  <span aria-hidden className="text-xl text-mint">
+                    ★
+                  </span>
+                  <span className="text-xs text-ink/55">
+                    {rating.ratingCount}{" "}
+                    {rating.ratingCount === 1 ? "rating" : "ratings"}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-sm text-ink/60">
+                  When a passenger rates you after a completed trip, your average
+                  appears here.
+                </p>
               )}
             </div>
           </Panel>

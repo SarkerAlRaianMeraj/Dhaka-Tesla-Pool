@@ -88,14 +88,65 @@ export type Ride = {
   baseFarePoysha: number;
   distanceChargePoysha: number;
   fareEstimatePoysha: number;
+  fareFinalPoysha: number | null;
+  poolDiscountPoysha: number;
   status: RideStatus;
   /** Plain-language status from the API; never render the raw enum to a passenger. */
   statusLabel: string;
   /** The API decides this, so the cancel button matches what will actually work. */
   cancellable: boolean;
   statusHistory: RideStatusHistoryEntry[];
+  /** `null` until the ride has been settled (US-F2, screen P5). */
+  payment: RidePayment | null;
+  /** `null` until the passenger rates the driver (US-T1, screen P6). */
+  rating: RideRating | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/**
+ * How a completed ride is settled (US-F2, PRD §6.6).
+ *
+ * `CASH` is always valid: it touches no balance, which is exactly what makes it
+ * the fallback when TeslaPay is short (E5). The union is written out so the
+ * method radio can never offer a value the API will reject.
+ */
+export type PaymentMethod = "CASH" | "TESLAPAY";
+
+/** One ride's settlement, as the passenger who paid sees it (screen P5). */
+export type RidePayment = {
+  method: PaymentMethod;
+  amountPoysha: number;
+  paidAt: string;
+};
+
+/**
+ * The passenger's own rating of the driver for this ride (US-T1, screen P6).
+ *
+ * One per ride: the API refuses a second submission, so the ride detail page
+ * renders either the picker or this record, never both.
+ */
+export type RideRating = {
+  stars: number;
+  ratedAt: string;
+};
+
+/**
+ * A driver's aggregate over every rating received (US-T1: "shown on the
+ * driver's profile").
+ *
+ * `averageStars` is `null` rather than `0` for a driver nobody has rated yet:
+ * "no rating" and "one star" must not render the same, and a fresh driver
+ * should not look like a badly rated one.
+ */
+export type DriverRating = {
+  averageStars: number | null;
+  ratingCount: number;
+};
+
+/** The simulated TeslaPay wallet (FR-F3, screen P5). Integer poysha. */
+export type Wallet = {
+  balancePoysha: number;
 };
 
 /**

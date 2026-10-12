@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FormError } from "@/components/form-controls";
+import { FormError, TextInput } from "@/components/form-controls";
 import { Layout } from "@/components/Layout/layout";
 import { Eyebrow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +16,24 @@ import {
   formatSeats,
   formatTimestamp,
 } from "@/lib/format";
-import type { Ride } from "@/lib/types";
+import type { PaymentMethod, Ride, Wallet } from "@/lib/types";
+
+const TOP_UP_PRESETS_TAKA = [250, 500, 1000];
+
+/**
+ * The wallet read, shared by the settle screen's load effect and its handlers.
+ *
+ * It only fetches and returns the balance; it sets no state, so whoever calls it
+ * decides how the result lands (into the panel, or straight after a payment).
+ */
+const fetchWalletBalance = async (): Promise<Wallet> => {
+  const response = await apiClient.get<Wallet>("/wallet");
+  return response.data;
+};
+
+/** The shared mint action styling the page already uses, so Pay and Rate match Join. */
+const actionClass =
+  "inline-flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-mint px-6 font-display text-sm font-semibold text-ink shadow-[0_10px_24px_color-mix(in_oklab,var(--color-mint)_28%,transparent)] transition hover:translate-y-[-2px] hover:shadow-[0_14px_30px_color-mix(in_oklab,var(--color-mint)_36%,transparent)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55";
 
 /**
  * One ride, with the fare breakdown and its status history (FR-P4.2, FR-P4.3).
@@ -29,6 +46,12 @@ import type { Ride } from "@/lib/types";
  * The Cancel button's visibility comes from `ride.cancellable`, which the API
  * computes. The browser does not re-derive the rule, so the button can never offer
  * something the server will then refuse.
+ *
+ * A completed ride gets two more panels, in the PRD's K -> L -> M order: settle by
+ * Cash or TeslaPay (US-F2, E5, screen P5), then rate the driver once (US-T1,
+ * screen P6). Their buttons appear only because `ride.payment` / `ride.rating` are
+ * null, so the server's own records decide whether the screen shows a form or a
+ * receipt.
  */
 const RideDetailPage = () => {
   const router = useRouter();
@@ -41,6 +64,22 @@ const RideDetailPage = () => {
   const [isCancelling, setIsCancelling] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | undefined>(undefined);
+
+  // Phase 6: settlement (screen P5).
+  const [method, setMethod] = useState<PaymentMethod>("TESLAPAY");
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [isPaying, setIsPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | undefined>(
+    undefined,
+  );
+  const [topUpTaka, setTopUpTaka] = useState(0);
+  const [isToppingUp, setIsToppingUp] = useState(false);
+  const [topUpError, setTopUpError] = useState<string | undefined>(undefined);
+
+  // Phase 6: the driver rating (screen P6).
+  const [stars, setStars] = useState(0);
+  const [isRating, setIsRating] = useState(false);
+  const [rateError, setRateError] = useState<string | undefined>(undefined);
 
   /**
    * Which ride id the current `ride` state belongs to.
@@ -131,6 +170,112 @@ const RideDetailPage = () => {
       setJoinError(getErrorMessage(caught, "Could not join that ride."));
     } finally {
       setIsJoining(false);
+    }
+  };
+
+  /**
+   * The wallet balance, fetched fresh rather than trusted from the session: a
+   * passenger who topped up earlier today should see today's number. Loaded only
+   * once there is something to pay — a completed, unsettled ride — which is why
+   * this effect exists rather than a fetch on every page load.
+   */
+  useEffect(() => {
+    if (!ride || ride.status !== "COMPLETED" || ride.payment !== null) return;
+    let cancelled = false;
+
+    const loadWallet = async (): Promise<void> => {
+      try {
+        const wallet = await fetchWalletBalance();
+        if (!cancelled) setWallet(wallet);
+      } catch (caught) {
+        if (cancelled) return;
+        if (isUnauthorized(caught)) {
+          router.replace("/login");
+          return;
+        }
+        setWallet(null);
+      }
+    };
+
+    void loadWallet();
+    return () => {
+      cancelled = true;
+    };
+  }, [ride, router]);
+
+  /** Settles the ride by the chosen method (US-F2, screen P5). */
+  const handlePay = async (): Promise<void> => {
+    setIsPaying(true);
+    setPaymentError(undefined);
+    try {
+      const response = await apiClient.post<Ride>(`/rides/${rideId}/pay`, {
+        method,
+      });
+      setRide(response.data);
+      // TeslaPay debited the balance; show the new number, not the old one. A
+      // failed refresh after a successful payment should not undo the payment.
+      try {
+        setWallet(await fetchWalletBalance());
+      } catch {
+        setWallet(null);
+      }
+    } catch (caught) {
+      if (isUnauthorized(caught)) {
+        router.replace("/login");
+        return;
+      }
+      // A refusal here is the intended E5 outcome: the server names the shortfall.
+      // Cash is still selectable in the method control, which is the fallback.
+      setPaymentError(getErrorMessage(caught, "Could not settle that ride."));
+    } finally {
+      setIsPaying(false);
+    }
+  };
+
+  /** Simulated funds for the TeslaPay wallet (FR-F3). */
+  const handleTopUp = async (): Promise<void> => {
+    const amountPoysha = Math.round(topUpTaka * 100);
+    if (!Number.isFinite(amountPoysha) || amountPoysha < 1) {
+      setTopUpError("Enter a top-up of at least Tk 0.01.");
+      return;
+    }
+
+    setIsToppingUp(true);
+    setTopUpError(undefined);
+    try {
+      const response = await apiClient.post<Wallet>("/wallet/top-up", {
+        amountPoysha,
+      });
+      setWallet(response.data);
+      setTopUpTaka(0);
+    } catch (caught) {
+      if (isUnauthorized(caught)) {
+        router.replace("/login");
+        return;
+      }
+      setTopUpError(getErrorMessage(caught, "Could not top up your wallet."));
+    } finally {
+      setIsToppingUp(false);
+    }
+  };
+
+  /** Records the one rating for this ride (US-T1, screen P6). */
+  const handleRate = async (): Promise<void> => {
+    setIsRating(true);
+    setRateError(undefined);
+    try {
+      const response = await apiClient.post<Ride>(`/rides/${rideId}/rate`, {
+        stars,
+      });
+      setRide(response.data);
+    } catch (caught) {
+      if (isUnauthorized(caught)) {
+        router.replace("/login");
+        return;
+      }
+      setRateError(getErrorMessage(caught, "Could not save your rating."));
+    } finally {
+      setIsRating(false);
     }
   };
 
@@ -242,6 +387,279 @@ const RideDetailPage = () => {
               </p>
             </div>
           </Panel>
+
+          {/*
+            A completed ride continues to the two things left to do (PRD K -> L -> M):
+            settle it, then rate the driver. Both panels read their state from
+            `ride.payment` / `ride.rating`, so after an action the server's answer
+            replaces the form with the record the same render path.
+          */}
+          {ride.status === "COMPLETED" ? (
+            <>
+              <Panel as="section" className="animate-rise [animation-delay:80ms]">
+                <div className="flex flex-col gap-4 px-7 py-6">
+                  <div className="flex flex-col gap-1">
+                    <h2 className="font-display text-base font-semibold text-ink">
+                      {ride.payment ? "Payment" : "Settle this ride"}
+                    </h2>
+                    <p className="text-sm text-ink/60">
+                      {ride.payment
+                        ? "This ride is settled."
+                        : "The exact fare was fixed when the trip started and no longer changes."}
+                    </p>
+                  </div>
+
+                  {ride.payment ? (
+                    <div className="flex flex-col gap-1.5 rounded-2xl bg-paper/70 px-4 py-3 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-ink/60">Paid by</span>
+                        <span className="font-medium text-ink">
+                          {ride.payment.method === "TESLAPAY"
+                            ? "TeslaPay"
+                            : "Cash"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-ink/60">Amount</span>
+                        <span className="font-medium tabular-nums text-ink">
+                          {formatPoysha(ride.payment.amountPoysha)} Taka
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-ink/60">Paid</span>
+                        <span className="font-medium text-ink">
+                          {formatTimestamp(ride.payment.paidAt)}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <dl className="flex flex-col gap-1.5 text-sm">
+                        <div className="flex justify-between">
+                          <dt className="text-ink/60">Final fare</dt>
+                          <dd className="font-semibold tabular-nums text-ink">
+                            {formatPoysha(ride.fareFinalPoysha ?? 0)} Taka
+                          </dd>
+                        </div>
+                        <div className="flex justify-between">
+                          <dt className="text-ink/60">TeslaPay balance</dt>
+                          <dd className="font-medium tabular-nums text-ink">
+                            {wallet
+                              ? `${formatPoysha(wallet.balancePoysha)} Taka`
+                              : "—"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {/*
+                        The same segmented control as capacity on the Tesla page:
+                        two valid methods, one click each. Cash is always listed,
+                        because the shortfall path (E5) has to leave it one click
+                        away rather than hidden behind an error.
+                      */}
+                      <fieldset className="flex flex-col gap-2">
+                        <legend className="font-display text-sm font-medium text-ink">
+                          Pay by
+                        </legend>
+                        <div
+                          role="group"
+                          aria-label="Payment method"
+                          className="grid grid-cols-2 gap-1.5"
+                        >
+                          {(["CASH", "TESLAPAY"] as const).map((option) => {
+                            const selected = method === option;
+                            return (
+                              <button
+                                key={option}
+                                type="button"
+                                onClick={() => setMethod(option)}
+                                aria-pressed={selected}
+                                className={`min-h-[48px] rounded-2xl border font-display text-sm font-semibold transition active:scale-[.98] ${
+                                  selected
+                                    ? "border-mint bg-mint text-ink shadow-[0_10px_24px_rgba(112,196,168,0.28)]"
+                                    : "border-ink/14 bg-white/70 text-ink/70 hover:border-mint/55 hover:bg-white"
+                                }`}
+                              >
+                                {option === "TESLAPAY" ? "TeslaPay" : "Cash"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+
+                      <FormError>{paymentError}</FormError>
+
+                      {method === "TESLAPAY" &&
+                      (ride.fareFinalPoysha ?? 0) -
+                        (wallet?.balancePoysha ?? 0) >
+                        0 ? (
+                        <p className="text-xs font-medium text-destructive">
+                          Your balance is short by{" "}
+                          {formatPoysha(
+                            (ride.fareFinalPoysha ?? 0) -
+                              (wallet?.balancePoysha ?? 0),
+                          )}{" "}
+                          Taka. Top up below, or pay by Cash.
+                        </p>
+                      ) : null}
+
+                      {method === "TESLAPAY" ? (
+                        <div className="flex flex-col gap-2.5 rounded-2xl bg-paper/70 px-4 py-3.5">
+                          <p className="font-display text-sm font-medium text-ink">
+                            Top up your wallet
+                          </p>
+                          <p className="text-xs text-ink/55">
+                            Simulated funds — there is no card or gateway behind
+                            this (PRD §9.2).
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {TOP_UP_PRESETS_TAKA.map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => setTopUpTaka(preset)}
+                                className="min-h-[36px] rounded-xl border border-ink/14 bg-white/70 px-3 font-display text-xs font-semibold text-forest/80 transition hover:border-mint/55 hover:bg-white active:scale-[.98]"
+                              >
+                                +Tk {preset}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <div className="w-full">
+                              <TextInput
+                                label="Top-up amount"
+                                name="topUpTaka"
+                                type="number"
+                                min={1}
+                                step={100}
+                                value={topUpTaka === 0 ? "" : String(topUpTaka)}
+                                onChange={(event) =>
+                                  setTopUpTaka(Number(event.target.value))
+                                }
+                                hint="In Taka; converted to poysha for the wallet."
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isToppingUp}
+                              onClick={() => void handleTopUp()}
+                              className="inline-flex min-h-[50px] items-center justify-center rounded-2xl border border-forest/20 bg-transparent px-5 font-display text-sm font-semibold text-forest transition hover:border-forest/35 hover:bg-white/60 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55"
+                            >
+                              {isToppingUp ? "Adding..." : "Add funds"}
+                            </button>
+                          </div>
+                          <FormError>{topUpError}</FormError>
+                        </div>
+                      ) : null}
+
+                      <button
+                        type="button"
+                        disabled={isPaying}
+                        onClick={() => void handlePay()}
+                        className={actionClass}
+                      >
+                        {isPaying
+                          ? "Settling..."
+                          : `Pay ${formatPoysha(
+                              ride.fareFinalPoysha ?? 0,
+                            )} Taka by ${
+                              method === "TESLAPAY" ? "TeslaPay" : "Cash"
+                            }`}
+                      </button>
+                      <p className="text-xs text-ink/55">
+                        TeslaPay uses your balance; Cash never needs one, so it is
+                        always the fallback.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </Panel>
+
+              <Panel as="section" className="animate-rise [animation-delay:100ms]">
+                <div className="flex flex-col gap-4 px-7 py-6">
+                  <div className="flex flex-col gap-1">
+                    <h2 className="font-display text-base font-semibold text-ink">
+                      Rate your driver
+                    </h2>
+                    <p className="text-sm text-ink/60">
+                      {ride.rating
+                        ? "Thanks — your rating for this ride is recorded."
+                        : "One rating per completed ride. Pick 1 to 5, then submit."}
+                    </p>
+                  </div>
+
+                  {ride.rating ? (
+                    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper/70 px-4 py-3 text-sm">
+                      <span aria-hidden className="flex gap-0.5 text-base">
+                        <span className="text-mint">
+                          {"★".repeat(ride.rating.stars)}
+                        </span>
+                        {ride.rating.stars < 5 ? (
+                          <span className="text-ink/20">
+                            {"☆".repeat(5 - ride.rating.stars)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-ink/60">
+                        You rated {ride.rating.stars} of 5 &middot;{" "}
+                        {formatTimestamp(ride.rating.ratedAt)}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        role="group"
+                        aria-label="Driver rating"
+                        className="flex gap-1.5"
+                      >
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const selected = stars >= star;
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              aria-label={`${star} star${star === 1 ? "" : "s"}`}
+                              aria-pressed={stars === star}
+                              onClick={() => setStars(star)}
+                              className={`size-11 rounded-2xl text-lg transition active:scale-[.98] ${
+                                selected
+                                  ? "bg-mint text-ink shadow-[0_10px_20px_rgba(112,196,168,0.26)]"
+                                  : "border border-ink/14 bg-white/70 text-ink/35 hover:border-mint/55 hover:text-mint"
+                              }`}
+                            >
+                              ★
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <FormError>{rateError}</FormError>
+
+                      <button
+                        type="button"
+                        disabled={stars === 0 || isRating}
+                        onClick={() => void handleRate()}
+                        className={actionClass}
+                      >
+                        {isRating
+                          ? "Saving..."
+                          : stars === 0
+                            ? "Select 1 to 5 stars"
+                            : `Submit ${stars}-star rating`}
+                      </button>
+                      {/*
+                        A rating is per ride, so once yours is in it cannot be
+                        changed or withdrawn — the ride detail shows the record.
+                      */}
+                      <p className="text-xs text-ink/55">
+                        Each completed ride earns at most one rating.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </Panel>
+            </>
+          ) : null}
 
           {isJoinable ? (
             <Panel as="section" className="animate-rise [animation-delay:80ms]">
