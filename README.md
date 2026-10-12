@@ -80,6 +80,10 @@ One command brings up the whole stack from nothing: PostgreSQL, a one-shot servi
 applies migrations, a one-shot service that seeds the demo scenario, then the API and the
 web app. API: `http://localhost:3000/api/v1` · Web: `http://localhost:3001`.
 
+If host port 5432 is already taken — by a local PostgreSQL, say — set `DB_PORT=5433` in
+`.env`. Only the host-side mapping moves; the API always reaches the database on 5432
+inside the Compose network.
+
 The seed is off unless `SEED_DEMO_SCENARIO=true`. When it is on it is safe to re-run — it
 recognises the accounts it already created and exits without changing anything, so a second
 `docker compose up` against a persisted volume is a no-op — and it refuses to run under
