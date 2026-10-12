@@ -16,6 +16,7 @@ import { Role } from '../common/enums/role.enum';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { MyPoolView, PoolManifestView } from '../pool/pool.types';
+import { DriverRatingView } from '../rating/rating.types';
 import { RegisterTeslaDto } from './dto/register-tesla.dto';
 import { UpdateTeslaAvailabilityDto } from './dto/update-tesla-availability.dto';
 import { TeslaService } from './tesla.service';
@@ -77,6 +78,17 @@ export class TeslaController {
   }
 
   /**
+   * The driver's rating average and count, for the profile on this page (US-T1).
+   *
+   * Always 200: "nobody has rated you yet" is an ordinary early state, not an
+   * error, and it travels as a null average inside the body.
+   */
+  @Get('rating')
+  rating(@CurrentUser() driver: AuthenticatedUser): Promise<DriverRatingView> {
+    return this.teslaService.ratingSummary(driver.id);
+  }
+
+  /**
    * Records whether the driver is offering rides (FR-D3.2).
    *
    * 200 not 204: the updated Tesla comes back so the toggle's new position is the
@@ -134,5 +146,44 @@ export class TeslaController {
   @Get('pool')
   pool(@CurrentUser() driver: AuthenticatedUser): Promise<MyPoolView> {
     return this.teslaService.getPool(driver.id);
+  }
+
+  /**
+   * Marks the driver as arrived for the active pool (US-D5).
+   *
+   * Transitions all members of the driver's open pool from ACCEPTED to
+   * DRIVER_ARRIVED, timestamps each in history, and returns the manifest.
+   */
+  @Post('pool/arrive')
+  @HttpCode(HttpStatus.OK)
+  arrive(@CurrentUser() driver: AuthenticatedUser): Promise<PoolManifestView> {
+    return this.teslaService.arrive(driver.id);
+  }
+
+  /**
+   * Starts the pooled trip (US-D5).
+   *
+   * At STARTED, final fares are confirmed with the sharing discount applied
+   * (PRD §6.2). Transitions members to STARTED, finalizes fares, and records
+   * history for every member.
+   */
+  @Post('pool/start')
+  @HttpCode(HttpStatus.OK)
+  start(@CurrentUser() driver: AuthenticatedUser): Promise<PoolManifestView> {
+    return this.teslaService.start(driver.id);
+  }
+
+  /**
+   * Completes the pooled trip (US-D5).
+   *
+   * Transitions all members to COMPLETED, records history, and returns the
+   * manifest.
+   */
+  @Post('pool/complete')
+  @HttpCode(HttpStatus.OK)
+  complete(
+    @CurrentUser() driver: AuthenticatedUser,
+  ): Promise<PoolManifestView> {
+    return this.teslaService.complete(driver.id);
   }
 }

@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthCoreModule } from '../common/auth/auth-core.module';
 import { MatchingModule } from '../matching/matching.module';
 import { PoolModule } from '../pool/pool.module';
+import { RatingModule } from '../rating/rating.module';
 import { Ride } from '../ride/ride.entity';
 import { ZoneModule } from '../zone/zone.module';
 import { TeslaController } from './tesla.controller';
@@ -33,6 +34,8 @@ import { TeslaService } from './tesla.service';
     // imported here rather than by `PoolModule` so the matcher stays out of the
     // claim path's module graph (no cycle, and no shared writer for D13).
     MatchingModule,
+    // Phase 6: supplies the driver's own rating average for their profile.
+    RatingModule,
   ],
   controllers: [TeslaController],
   providers: [TeslaService],

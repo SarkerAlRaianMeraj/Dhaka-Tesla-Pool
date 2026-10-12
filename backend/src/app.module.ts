@@ -12,7 +12,9 @@ import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { MatchingModule } from './matching/matching.module';
+import { PaymentModule } from './payment/payment.module';
 import { PoolModule } from './pool/pool.module';
+import { RatingModule } from './rating/rating.module';
 import { RideModule } from './ride/ride.module';
 import { TeslaModule } from './tesla/tesla.module';
 import { ZoneModule } from './zone/zone.module';
@@ -56,6 +58,12 @@ export const configurationFactory = (): AppConfiguration =>
     // Phase 4: re-derives `REQUESTED`/`MATCHED` after every event that moves a
     // candidate; imported by ride and tesla, registered here so Nest sees it.
     MatchingModule,
+    // Phase 6: settles completed rides and owns the simulated wallet (`wallet`
+    // controller); registered here so `autoLoadEntities` knows the schema exists.
+    PaymentModule,
+    // Phase 6: records one rating per completed ride and aggregates a driver's
+    // average for their profile.
+    RatingModule,
   ],
 })
 export class AppModule implements NestModule {

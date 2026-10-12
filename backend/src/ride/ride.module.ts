@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthCoreModule } from '../common/auth/auth-core.module';
 import { MatchingModule } from '../matching/matching.module';
+import { PaymentModule } from '../payment/payment.module';
 import { PoolModule } from '../pool/pool.module';
+import { RatingModule } from '../rating/rating.module';
 import { ZoneModule } from '../zone/zone.module';
 import { Ride } from './ride.entity';
 import { RideStatusHistory } from './ride-status-history.entity';
@@ -25,6 +27,11 @@ import { RideService } from './ride.service';
     // The matcher re-runs after a ride is created (to decide `MATCHED`) and
     // after a cancellation (the freed seats may make other rides matchable).
     MatchingModule,
+    // Phase 6: `PaymentService` settles a ride's fare, and `RatingService`
+    // records the passenger's rating — both live on the ride's own routes, and
+    // both are embedded in every ride read.
+    PaymentModule,
+    RatingModule,
   ],
   controllers: [RideController],
   providers: [RideService],

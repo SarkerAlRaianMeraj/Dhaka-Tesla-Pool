@@ -12,6 +12,8 @@ import { PoolService } from '../pool/pool.service';
 import { MyPoolView, PoolManifestView } from '../pool/pool.types';
 import { Ride } from '../ride/ride.entity';
 import { ZoneService } from '../zone/zone.service';
+import { RatingService } from '../rating/rating.service';
+import { DriverRatingView } from '../rating/rating.types';
 import { RegisterTeslaDto } from './dto/register-tesla.dto';
 import { TeslaAvailability } from './tesla-availability.enum';
 import { Tesla } from './tesla.entity';
@@ -58,6 +60,8 @@ export class TeslaService {
     private readonly zoneService: ZoneService,
     private readonly poolService: PoolService,
     private readonly matchingService: MatchingService,
+    // Phase 6: the driver's own rating average for their profile (US-T1).
+    private readonly ratingService: RatingService,
   ) {}
 
   /**
@@ -178,6 +182,51 @@ export class TeslaService {
   async getPool(driverId: string): Promise<MyPoolView> {
     const tesla = await this.requireByDriver(driverId);
     return this.poolService.getManifest(tesla.id);
+  }
+
+  /**
+   * Marks the driver as arrived at the pickup (US-D5, PRD §5.3 `G -> H`).
+   *
+   * The whole pool moves together: a pool shares one pickup zone (PRD §6.1), so
+   * there is one arrival, not one per passenger.
+   */
+  async arrive(driverId: string): Promise<PoolManifestView> {
+    const tesla = await this.requireByDriver(driverId);
+    return this.poolService.advancePoolLifecycle(tesla.id, 'arrive');
+  }
+
+  /**
+   * Starts the trip, finalising each member's discounted fare (US-D5, PRD §6.2).
+   *
+   * `STARTED` is the moment occupancy stops moving and a fare stops being an
+   * estimate, which is why finalisation lives in this one transition and not in a
+   * later read.
+   */
+  async start(driverId: string): Promise<PoolManifestView> {
+    const tesla = await this.requireByDriver(driverId);
+    return this.poolService.advancePoolLifecycle(tesla.id, 'start');
+  }
+
+  /**
+   * Completes the trip and closes the pool (US-D5, PRD §5.3 `I -> J`).
+   *
+   * Closing is what lets the Tesla open a fresh pool and its driver go offline
+   * (D12; `PoolService.hasAssignedPassengers` reads open pools only).
+   */
+  async complete(driverId: string): Promise<PoolManifestView> {
+    const tesla = await this.requireByDriver(driverId);
+    return this.poolService.advancePoolLifecycle(tesla.id, 'complete');
+  }
+
+  /**
+   * The driver's own rating average, for the profile on the `/tesla` page
+   * (US-T1: "shown on the driver's profile").
+   *
+   * `null` average and a count of `0` mean "nobody has rated you yet", which the
+   * UI shows as an invitation rather than as a bad score.
+   */
+  async ratingSummary(driverId: string): Promise<DriverRatingView> {
+    return this.ratingService.summaryForDriver(driverId);
   }
 
   /**

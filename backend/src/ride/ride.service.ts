@@ -14,6 +14,10 @@ import {
 import { ZoneService, ZoneView } from '../zone/zone.service';
 import { MatchingService } from '../matching/matching.service';
 import { PoolService } from '../pool/pool.service';
+import { PaymentService } from '../payment/payment.service';
+import { PaymentView } from '../payment/payment.types';
+import { RatingService } from '../rating/rating.service';
+import { RatingView } from '../rating/rating.types';
 import { CreateRideRequestDto } from './dto/create-ride-request.dto';
 import { QuoteRideDto } from './dto/quote-ride.dto';
 import {
@@ -24,6 +28,7 @@ import {
 } from './fare';
 import { Ride } from './ride.entity';
 import { RideStatusHistory } from './ride-status-history.entity';
+
 import {
   QuoteView,
   RideStatusHistoryView,
@@ -53,6 +58,12 @@ export class RideService {
     // Whether a ride is `MATCHED` is recomputed after every write that can move
     // a candidate Tesla in or out of serving it.
     private readonly matchingService: MatchingService,
+    // Phase 6: the settlement (PaymentService) and the passenger's own rating
+    // (RatingService) are embedded in every ride read. They are injected here
+    // rather than queried by this service so the payment/rating tables stay the
+    // two modules' responsibility (their unique constraints are theirs to own).
+    private readonly paymentService: PaymentService,
+    private readonly ratingService: RatingService,
   ) {}
 
   /**
@@ -136,7 +147,7 @@ export class RideService {
       order: { createdAt: 'DESC' },
     });
 
-    return rides.map((ride) => this.toView(ride));
+    return this.toViews(rides);
   }
 
   /**
@@ -157,7 +168,33 @@ export class RideService {
       throw new NotFoundException(`Ride ${rideId} was not found`);
     }
 
-    return this.toView(ride);
+    const [payment, rating] = await Promise.all([
+      this.paymentService.findForRide(ride.id),
+      this.ratingService.findForRide(ride.id),
+    ]);
+
+    return this.toView(ride, payment, rating);
+  }
+
+  /** A list of rides into views, with their settlements and ratings batch-loaded. */
+  private async toViews(rides: Ride[]): Promise<RideView[]> {
+    if (rides.length === 0) {
+      return [];
+    }
+
+    const rideIds = rides.map((ride) => ride.id);
+    const [payments, ratings] = await Promise.all([
+      this.paymentService.findForRides(rideIds),
+      this.ratingService.findForRides(rideIds),
+    ]);
+
+    return rides.map((ride) =>
+      this.toView(
+        ride,
+        payments.get(ride.id) ?? null,
+        ratings.get(ride.id) ?? null,
+      ),
+    );
   }
 
   /**
@@ -326,8 +363,13 @@ export class RideService {
    * only ever disagree with the first; the stored estimate stays authoritative
    * because it is what the passenger was actually shown.
    */
-  private toView(ride: Ride): RideView {
+  private toView(
+    ride: Ride,
+    payment: PaymentView | null,
+    rating: RatingView | null,
+  ): RideView {
     const distanceKm = Number(ride.distanceKm);
+    const charge = distanceChargePoysha(distanceKm);
     const history = [...ride.statusHistory].sort(
       (left, right) => left.changedAt.getTime() - right.changedAt.getTime(),
     );
@@ -340,8 +382,18 @@ export class RideService {
       seatsRequested: ride.seatsRequested,
       distanceKm,
       baseFarePoysha: BASE_FARE_POYSHA,
-      distanceChargePoysha: distanceChargePoysha(distanceKm),
+      distanceChargePoysha: charge,
       fareEstimatePoysha: ride.fareEstimatePoysha,
+      fareFinalPoysha: ride.fareFinalPoysha,
+      // Derived rather than stored, and only once a final fare exists: the
+      // discount is exactly what `final = base + charge - discount` leaves, so a
+      // stored copy could only ever disagree with the fare it is part of.
+      poolDiscountPoysha:
+        ride.fareFinalPoysha === null
+          ? 0
+          : BASE_FARE_POYSHA + charge - ride.fareFinalPoysha,
+      payment,
+      rating,
       status: ride.status,
       statusLabel: RIDE_STATUS_LABELS[ride.status],
       cancellable: isCancellableRideStatus(ride.status),

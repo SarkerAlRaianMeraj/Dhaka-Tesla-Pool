@@ -1,4 +1,6 @@
 import { RideStatus } from '../common/enums/ride-status.enum';
+import { PaymentView } from '../payment/payment.types';
+import { RatingView } from '../rating/rating.types';
 import { ZoneView } from '../zone/zone.service';
 
 /**
@@ -57,7 +59,40 @@ export type RideView = {
   distanceKm: number;
   baseFarePoysha: number;
   distanceChargePoysha: number;
+  /**
+   * The solo estimate shown at request time and never rewritten (US-F3).
+   *
+   * `null` in `fareFinalPoysha` means this is still the fare in force; once the
+   * trip starts, the final fare is the one that applies and this remains as the
+   * "before" half of the change history US-F3 asks for.
+   */
   fareEstimatePoysha: number;
+  /**
+   * The final, discounted fare, frozen at `STARTED`; `null` until then (PRD §6.2).
+   *
+   * A separate field rather than an overwrite of `fareEstimatePoysha`, because a
+   * passenger whose fare changes at `STARTED` must be able to see that it changed
+   * rather than have the earlier number quietly replaced.
+   */
+  fareFinalPoysha: number | null;
+  /** The sharing discount taken at `STARTED`; 0 before, and 0 on a solo trip. */
+  poolDiscountPoysha: number;
+  /**
+   * The settlement, `null` until the ride has been paid (US-F2, screen P5).
+   *
+   * Embedded so the detail screen can render "payment due / paid by Cash /
+   * paid by TeslaPay" from the same fetch that renders the fare — no second set
+   * of endpoints that could drift out of step with the ride.
+   */
+  payment: PaymentView | null;
+  /**
+   * The passenger's own rating of the driver, `null` until given (US-T1).
+   *
+   * `ratingCount` is deliberately not here: how many *other* people rated the
+   * driver is the driver's profile's business, not a figure one passenger can
+   * use to verify anything about their own ride (NFR-1).
+   */
+  rating: RatingView | null;
   status: RideStatus;
   statusLabel: string;
   cancellable: boolean;
