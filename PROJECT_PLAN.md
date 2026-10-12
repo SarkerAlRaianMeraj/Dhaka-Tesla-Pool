@@ -93,7 +93,7 @@ mistaken for phase scope that has not happened yet.
 2. **Tests are a phase, not a per-phase tax** — Phases 1–8 write no test files; Phase 9 covers the six required behaviours. Known consequence: a regression introduced in Phase 4 surfaces in Phase 9, when fixing it costs more. Mitigated by the build + lint gate and by Phase 7 staying a real phase, since ownership isolation has no test behind it in this plan and must therefore be written carefully rather than retrofitted. **One exception was approved in Phase 3:** `backend/src/tesla/matching.spec.ts`, kept because PRD §5.4 traces user story D3 to a matching unit and because the Phase 3 feed is unfiltered, so a wrong matching predicate is invisible to the browser pass until Phase 4. **A second exception was approved in Phase 4:** the pooling slice ships a committed e2e suite (`test/helpers.ts`, `test/pooling.e2e-spec.ts`, `test/seat-claim-race.e2e-spec.ts`, run via `npm run test:e2e`), because FR-C1/NFR-2 — capacity under concurrency — is the one requirement a browser pass cannot vote on, and a claim race is a defect that only exists between two threads. Both exceptions have the same shape: they witness a rule that cannot be *clicked*, and they run alongside `matching.spec.ts` without replacing Phase 9, which still owns the six formal behaviours. See `AI_USAGE.md`.
 3. **Demo checkpoint** at the end of every phase; those recordings feed the six-minute video (brief §13).
 4. **Long-lived branches** — `master` → `pre-release` → `release/v1.0.0`. Feature work never lands on `master` directly (brief §10, §16).
-5. **Docker truth** — develop against a local PostgreSQL; compose is authored in Phase 0 and verified in Phase 8. Docker is not installed on the development machine, so `docker compose up` verification is a documented limitation per brief §12 until Docker is available.
+5. **Docker truth** — develop against a local PostgreSQL; compose is authored in Phase 0 and verified in Phase 8. Docker was installed on the development machine partway through Phase 8, so the stack was then run for real rather than only reviewed: `docker compose up --build` reached a migrated, seeded demo, and a second `up` re-ran both one-shots as no-ops.
 6. **Assumptions are logged** the moment they are made, into `PRD_Dhaka_Tesla_Pool.md` §9.3 and `docs/decisions.md` (brief §17).
 7. **AI usage is disclosed as it happens** in `AI_USAGE.md`, including one accepted and one rejected suggestion (SRS §7.6).
 8. **Cast consistency** — Jashim/Bullet, Nusrat, Rafiq, Shirin in seed data, docs, and later tests. Never `user1`/`driver1` (brief §12, §16).
@@ -139,12 +139,15 @@ list them: the seed (`feature/seed-demo`), then the Compose wiring
   (`service_completed_successfully`) instead of on the migration directly, so the
   ordering is `db → migrate → seed → api → web`. The seed exits 0 without touching the
   database when `SEED_DEMO_SCENARIO` is false, so the edge is harmless either way.
-- **Docker truth is unchanged.** `docker compose up` still cannot be run on the
-  development machine, which has no Docker. What is verified is the path the containers
-  run — migrations then the compiled seed against a fresh database, asserted over the
-  live API — plus a static review of the Compose graph and both Dockerfiles. The
-  container run itself is the reviewer's final click-through, as §"Docker truth" (rule 5)
-  allows.
+- **Docker truth is now demonstrated, not deferred.** Docker was installed on the
+  development machine during the phase, and `docker compose up --build` was run end to
+  end: `db` reached healthy, the one-shot `migrate` exited 0 after applying all eight
+  migrations, the one-shot `seed` exited 0 and produced the scenario, and `api` and `web`
+  reached healthy — the whole `db → migrate → seed → api → web` ordering exercised rather
+  than reviewed. The API's health probe reported the database up, the demo signed in and
+  answered every screen's request, and a second `up` re-ran both one-shots as no-ops with
+  the row counts unchanged. `DB_PORT` was added to make the db's host port configurable,
+  because the development machine already runs PostgreSQL on 5432.
 
 ## Acceptance
 
