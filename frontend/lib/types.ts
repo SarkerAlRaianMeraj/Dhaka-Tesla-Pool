@@ -5,6 +5,13 @@ export type SessionUser = {
   name: string;
   email: string;
   role: Role;
+  /**
+   * Optional contact details. `null` rather than an empty string, so "not set"
+   * has one representation and the profile form can tell a cleared field from a
+   * filled one.
+   */
+  mobileNumber: string | null;
+  address: string | null;
   teslaPayBalancePoysha: number;
 };
 
@@ -262,4 +269,22 @@ export type PoolManifest = {
  */
 export type MyPool = {
   pool: PoolManifest | null;
+};
+
+/**
+ * One finished trip in a driver's history (US-D6, PRD screen D6).
+ *
+ * `passengers` is names only, and `totalPoysha` is the single money figure — the
+ * pool total the manifest already shows. A per-passenger fare is withheld on every
+ * driver-facing view (PRD §6.5), and history is no exception.
+ */
+export type DriverTrip = {
+  poolId: string;
+  completedAt: string;
+  plate: string;
+  model: string;
+  seatsUsed: number;
+  seatCapacity: number;
+  passengers: string[];
+  totalPoysha: number;
 };

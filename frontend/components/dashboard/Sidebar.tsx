@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, Route, Zap } from "lucide-react";
+import { CarFront, History, Home, Route, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -11,20 +11,33 @@ import { useAuth } from "@/lib/auth-context";
  * Fixed width, vertically centred content, and the avatar pushed to the bottom with
  * `mt-auto` so it sits on the rail's floor rather than under the links.
  *
- * The design specified four items - Home, My rides, Wallet, Profile - with Wallet
- * and Profile explicitly visual-only. They are not here: this app has no `/wallet`
- * or `/profile` route, and a nav item that navigates nowhere is a defect in a
- * working product, not a placeholder. Wallet top-ups are Phase 6 and can be added
- * when there is something behind them.
+ * The rail is role-aware, because the two roles share one identity but not one set
+ * of screens: a passenger rides (`/rides`), a driver serves requests (`/tesla`) and
+ * reviews finished work (`/trips`). Both lead to Home and to the profile, which is
+ * the one screen they genuinely have in common.
+ *
+ * The design's fourth item, Wallet, is still absent. Unlike Profile — which now has
+ * a real `/profile` page behind it — there is no `/wallet` route, and a nav item
+ * that navigates nowhere is a defect in a working product, not a placeholder. Wallet
+ * top-ups are reachable from the passenger dashboard's own balance control.
  */
 export const Sidebar = () => {
   const pathname = usePathname();
   const { user } = useAuth();
 
-  const links = [
-    { href: "/dashboard", label: "Home", icon: Home },
-    { href: "/rides", label: "My rides", icon: Route },
-  ];
+  const links =
+    user?.role === "driver"
+      ? [
+          { href: "/dashboard", label: "Home", icon: Home },
+          { href: "/tesla", label: "Requests", icon: CarFront },
+          { href: "/trips", label: "History", icon: History },
+          { href: "/profile", label: "Profile", icon: UserRound },
+        ]
+      : [
+          { href: "/dashboard", label: "Home", icon: Home },
+          { href: "/rides", label: "My rides", icon: Route },
+          { href: "/profile", label: "Profile", icon: UserRound },
+        ];
 
   const initials =
     user?.name
@@ -70,7 +83,7 @@ export const Sidebar = () => {
 
       <div className="mt-auto">
         <Link
-          href="/dashboard"
+          href="/profile"
           aria-label="Open profile"
           title={user?.name ?? "Profile"}
           className="grid size-[42px] place-items-center rounded-full border border-forest/12 bg-forest/6 font-display text-[11px] font-bold text-forest"

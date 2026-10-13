@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormError, PrimaryButton, TextInput } from "@/components/form-controls";
-import { Layout } from "@/components/Layout/layout";
+import { AppShell } from "@/components/dashboard/AppShell";
 import { PrimaryAction } from "@/components/ui/button";
 import { Eyebrow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -414,9 +414,9 @@ const TeslaPage = () => {
 
   if (isLoading) {
     return (
-      <Layout>
+      <AppShell>
         <p className="text-sm text-ink/60">Checking your session...</p>
-      </Layout>
+      </AppShell>
     );
   }
 
@@ -435,18 +435,19 @@ const TeslaPage = () => {
       : undefined;
 
   return (
-    <Layout>
-      <div className="flex flex-col gap-1">
-        <Eyebrow>Driver</Eyebrow>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
-          Your Tesla
-        </h1>
-        <p className="text-sm text-ink/60">
-          {tesla
-            ? "Toggle availability and watch for requests you can serve."
-            : "Register the Tesla you drive before you can take requests."}
-        </p>
-      </div>
+    <AppShell>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
+        <div className="flex flex-col gap-1">
+          <Eyebrow>Driver</Eyebrow>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
+            Your Tesla
+          </h1>
+          <p className="text-sm text-ink/60">
+            {tesla
+              ? "Toggle availability and watch for requests you can serve."
+              : "Register the Tesla you drive before you can take requests."}
+          </p>
+        </div>
 
       <FormError>{loadError}</FormError>
 
@@ -805,7 +806,8 @@ const TeslaPage = () => {
           your dashboard
         </Link>
       </p>
-    </Layout>
+      </div>
+    </AppShell>
   );
 };
 

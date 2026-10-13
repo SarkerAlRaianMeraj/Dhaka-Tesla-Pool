@@ -14,9 +14,11 @@ import { Navbar } from "./navbar";
  *   perimeter frame and nav. The global navbar would sit above a hero that already
  *   leads with its own navigation, and the light themed footer would break the
  *   near-black canvas it ends on.
- * - `/dashboard` is a full-height shell with its own 88px navigation rail, so the top
- *   navbar and the footer would both sit outside a layout that already provides its
- *   own navigation - the rail would be a second, competing menu.
+ * - `/dashboard`, `/tesla`, `/trips` and `/profile` are the signed-in app shell,
+ *   which draws its own 88px navigation rail. The top navbar and the footer would
+ *   both sit outside a layout that already provides its own navigation - the rail
+ *   would be a second, competing menu - and the rail has to persist across these
+ *   routes or clicking a rail item would appear to leave the app.
  * - `/login` and `/register` are a single focused task on a single centred panel. A
  *   navbar above them competes with the form's own submit button, and a footer below
  *   pushes the panel off centre on a short viewport.
@@ -33,7 +35,15 @@ import { Navbar } from "./navbar";
  *
  * Named to match its siblings in this folder, which are lower-case.
  */
-const BARE_ROUTES = new Set(["/", "/dashboard", "/login", "/register"]);
+const BARE_ROUTES = new Set([
+  "/",
+  "/dashboard",
+  "/tesla",
+  "/trips",
+  "/profile",
+  "/login",
+  "/register",
+]);
 
 export const Chrome = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();

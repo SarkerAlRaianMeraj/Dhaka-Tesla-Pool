@@ -11,7 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import { apiClient, getErrorMessage, isUnauthorized } from "./apiClient";
-import type { LoginData, RegisterData } from "./schemas";
+import type {
+  ChangePasswordData,
+  LoginData,
+  ProfileData,
+  RegisterData,
+} from "./schemas";
 import type { LoginResponse, RegisterResponse, SessionUser } from "./types";
 
 /**
@@ -31,6 +36,10 @@ type AuthContextValue = {
   login: (data: LoginData) => Promise<SessionUser>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
+  /** Re-reads the session from the API, so a saved profile shows up everywhere. */
+  refresh: () => Promise<void>;
+  updateProfile: (data: ProfileData) => Promise<SessionUser>;
+  changePassword: (data: ChangePasswordData) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -86,9 +95,68 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [router]);
 
+  const refresh = useCallback(async (): Promise<void> => {
+    const response = await apiClient.get<SessionUser>("/auth/me");
+    setUser(response.data);
+  }, []);
+
+  /**
+   * Saves the profile and adopts the server's answer as the session.
+   *
+   * The response is the updated user (`POST /auth/profile` re-issues the cookie and
+   * returns the fresh view), so setting it here updates the rail, the profile form
+   * and the navbar in one step rather than trusting the form's own state and
+   * re-reading separately.
+   *
+   * A blank mobile or address is sent as `null`, not `""`: the API stores `null` for
+   * "not set" and a form cannot otherwise clear a value that already exists.
+   */
+  const updateProfile = useCallback(
+    async (data: ProfileData): Promise<SessionUser> => {
+      const response = await apiClient.post<SessionUser>("/auth/profile", {
+        name: data.name,
+        email: data.email,
+        mobileNumber: data.mobileNumber.trim() === "" ? null : data.mobileNumber.trim(),
+        address: data.address.trim() === "" ? null : data.address.trim(),
+      });
+      setUser(response.data);
+      return response.data;
+    },
+    [],
+  );
+
+  const changePassword = useCallback(
+    async (data: ChangePasswordData): Promise<void> => {
+      // `confirmPassword` is a form-only guard; the API never sees it.
+      await apiClient.post("/auth/password", {
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
+      });
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, isLoading, login, register, logout }),
-    [user, isLoading, login, register, logout],
+    () => ({
+      user,
+      isLoading,
+      login,
+      register,
+      logout,
+      refresh,
+      updateProfile,
+      changePassword,
+    }),
+    [
+      user,
+      isLoading,
+      login,
+      register,
+      logout,
+      refresh,
+      updateProfile,
+      changePassword,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

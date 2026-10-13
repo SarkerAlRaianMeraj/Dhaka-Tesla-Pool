@@ -105,6 +105,19 @@ export const Navbar = () => {
                   </Link>
                 </li>
               ) : null}
+              <li>
+                <Link
+                  href="/profile"
+                  className={`font-display text-sm font-semibold transition-colors ${linkClasses(
+                    isActivePath(pathname, "/profile"),
+                  )}`}
+                  aria-current={
+                    isActivePath(pathname, "/profile") ? "page" : undefined
+                  }
+                >
+                  Profile
+                </Link>
+              </li>
               <li className="self-center">
                 {/*
                   The email is the only proof of who is signed in, so it cannot be

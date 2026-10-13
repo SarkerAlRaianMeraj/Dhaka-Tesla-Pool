@@ -92,6 +92,61 @@ export type LoginData = z.infer<typeof loginSchema>;
 export type RideRequestData = z.infer<typeof rideRequestSchema>;
 export type TeslaRegistrationData = z.infer<typeof teslaRegistrationSchema>;
 
+/**
+ * The profile form (name, email, mobile, address).
+ *
+ * Mobile and address are optional and may be emptied to clear an existing value;
+ * the screen maps an empty string to `null` on the wire, which is the one value the
+ * API reads as "remove this" (see `UpdateProfileDto`). The mobile rule mirrors the
+ * server's loose one — a leading `+`, digits and common separators — so the two
+ * cannot disagree about what is acceptable.
+ */
+export const profileSchema = z.object({
+  name: z
+    .string()
+    .min(1, "Name is required")
+    .min(2, "Name must be at least 2 characters")
+    .max(120, "Name must be at most 120 characters"),
+  email: z
+    .string()
+    .min(1, "Email is required")
+    .email("Enter a valid email address"),
+  mobileNumber: z
+    .string()
+    .max(20, "Mobile number cannot exceed 20 characters")
+    .refine(
+      (value) => value.trim() === "" || /^\+?[0-9][0-9\s()-]{4,19}$/.test(value.trim()),
+      "Enter a valid mobile number",
+    ),
+  address: z.string().max(255, "Address cannot exceed 255 characters"),
+});
+
+/**
+ * The change-password form.
+ *
+ * `confirmPassword` exists only here and is never sent: the API takes a current and
+ * a new password and nothing else. The check is what stops a mistyped new password
+ * from becoming an unrecoverable one, so it belongs in the schema rather than in the
+ * submit handler.
+ */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password"),
+    newPassword: z
+      .string()
+      .min(1, "New password is required")
+      .min(8, "New password must be at least 8 characters")
+      .max(72, "New password must be at most 72 characters"),
+    confirmPassword: z.string().min(1, "Repeat the new password"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "The two passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export type ProfileData = z.infer<typeof profileSchema>;
+export type ChangePasswordData = z.infer<typeof changePasswordSchema>;
+
 /** First message from a failed parse, which is all a single-line banner shows. */
 export const firstIssue = (error: z.ZodError): string =>
   error.issues[0]?.message ?? "Check the form and try again";
