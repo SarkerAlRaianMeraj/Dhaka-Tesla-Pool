@@ -8,6 +8,9 @@ export type AuthUserView = {
   name: string;
   email: string;
   role: string;
+  /** Optional contact details the account may or may not have set. */
+  mobileNumber: string | null;
+  address: string | null;
   teslaPayBalancePoysha: number;
 };
 
@@ -39,6 +42,8 @@ export function toAuthUserView(user: {
   name: string;
   email: string;
   role: string;
+  mobileNumber: string | null;
+  address: string | null;
   teslaPayBalancePoysha: number;
 }): AuthUserView {
   return {
@@ -46,6 +51,8 @@ export function toAuthUserView(user: {
     name: user.name,
     email: user.email,
     role: user.role,
+    mobileNumber: user.mobileNumber,
+    address: user.address,
     // `numeric` columns arrive as strings in PostgreSQL, so this normalises the
     // type the API promises to the type the client receives.
     teslaPayBalancePoysha: Number(user.teslaPayBalancePoysha),

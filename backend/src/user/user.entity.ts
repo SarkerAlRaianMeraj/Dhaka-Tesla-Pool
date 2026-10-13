@@ -33,6 +33,26 @@ export class User {
   @Column({ type: 'varchar', length: 20 })
   role: string;
 
+  /**
+   * An optional contact number, as the owner typed it.
+   *
+   * Nullable because a profile is complete without one and because every account
+   * created before the column existed has no value. Stored as text rather than a
+   * number so a leading `+`, spaces, and dashes survive; the DTO validates the
+   * shape at the edge and this column only bounds the length.
+   */
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'mobile_number',
+    nullable: true,
+  })
+  mobileNumber: string | null;
+
+  /** An optional address, for the same reasons `mobileNumber` is optional. */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  address: string | null;
+
   /** TeslaPay simulated balance, in poysha. Never a float (FR-F2). */
   @Column({ type: 'integer', name: 'tesla_pay_balance_poysha', default: 0 })
   teslaPayBalancePoysha: number;
