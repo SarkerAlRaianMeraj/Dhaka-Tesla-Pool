@@ -23,7 +23,12 @@ import { ZoneService } from '../zone/zone.service';
 import { PoolMembership } from './pool-membership.entity';
 import { OPEN_POOL_STATUSES, PoolStatus } from './pool-status.enum';
 import { Pool } from './pool.entity';
-import { MyPoolView, PoolManifestView, PoolMemberView } from './pool.types';
+import {
+  DriverTripView,
+  MyPoolView,
+  PoolManifestView,
+  PoolMemberView,
+} from './pool.types';
 
 /** The three driver actions that move a whole pool through the trip (US-D5). */
 export type LifecycleStep = 'arrive' | 'start' | 'complete';
@@ -863,5 +868,60 @@ export class PoolService {
       // when the pool is empty, which is the D4 "everyone cancelled" state.
       tripStatus: rows.length === 0 ? null : rows[0].rideRequest.status,
     };
+  }
+
+  /**
+   * Every trip this Tesla has finished, newest first (US-D6, PRD screen D6).
+   *
+   * "Finished" is `pools.status = COMPLETED` — the state `advancePoolLifecycle`
+   * writes at the `complete` step and nothing else produces. That is a stronger
+   * definition than "has a final fare": a fare is frozen at `STARTED`, so the fare
+   * being present is also true of a trip that is still under way.
+   *
+   * The completion time is read from each member's `ride_status_history`, not from
+   * the pool's `updated_at`, because the history is the append-only record of the
+   * transition (NFR-4) and cannot be moved by a later write. Every member completes
+   * at the same instant — one lifecycle step moves the whole pool — so the first
+   * member's COMPLETED entry speaks for the trip; `updatedAt` is the fallback for a
+   * pool whose history is somehow absent rather than a silent `null`.
+   */
+  async listCompletedTrips(teslaId: string): Promise<DriverTripView[]> {
+    const pools = await this.poolRepository.find({
+      where: { tesla: { id: teslaId }, status: PoolStatus.COMPLETED },
+      relations: {
+        tesla: true,
+        memberships: {
+          rideRequest: { passenger: true, statusHistory: true },
+        },
+      },
+    });
+
+    const trips = pools.map((pool) => {
+      const completedAt =
+        pool.memberships
+          .flatMap((membership) => membership.rideRequest.statusHistory)
+          .find((entry) => entry.toStatus === RideStatus.COMPLETED)
+          ?.changedAt ?? pool.updatedAt;
+
+      return {
+        poolId: pool.id,
+        completedAt,
+        plate: pool.tesla.plate,
+        model: pool.tesla.model,
+        seatsUsed: pool.occupiedSeats,
+        seatCapacity: pool.seatCapacity,
+        passengers: pool.memberships.map(
+          (membership) => membership.rideRequest.passenger.name,
+        ),
+        totalPoysha: pool.memberships.reduce(
+          (total, membership) => total + membership.passengerFarePoysha,
+          0,
+        ),
+      };
+    });
+
+    return trips.sort(
+      (a, b) => b.completedAt.getTime() - a.completedAt.getTime(),
+    );
   }
 }

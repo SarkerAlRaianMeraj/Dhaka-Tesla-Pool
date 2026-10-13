@@ -15,7 +15,11 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '../common/enums/role.enum';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { MyPoolView, PoolManifestView } from '../pool/pool.types';
+import {
+  DriverTripView,
+  MyPoolView,
+  PoolManifestView,
+} from '../pool/pool.types';
 import { DriverRatingView } from '../rating/rating.types';
 import { RegisterTeslaDto } from './dto/register-tesla.dto';
 import { UpdateTeslaAvailabilityDto } from './dto/update-tesla-availability.dto';
@@ -86,6 +90,22 @@ export class TeslaController {
   @Get('rating')
   rating(@CurrentUser() driver: AuthenticatedUser): Promise<DriverRatingView> {
     return this.teslaService.ratingSummary(driver.id);
+  }
+
+  /**
+   * The driver's completed trips, for the history screen (US-D6, PRD screen D6).
+   *
+   * Always 200 with an array: "no trips yet" is the D6 empty state, not an error,
+   * and an empty list is the honest shape for it. A driver who has not registered a
+   * Tesla gets `[]` too, rather than the 404 `GET /tesla/me` avoids for the same
+   * reason — the history page is reachable from the navigation before a vehicle
+   * exists.
+   */
+  @Get('trips')
+  listTrips(
+    @CurrentUser() driver: AuthenticatedUser,
+  ): Promise<DriverTripView[]> {
+    return this.teslaService.listTrips(driver.id);
   }
 
   /**

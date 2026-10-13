@@ -9,7 +9,11 @@ import { In, QueryFailedError, Repository } from 'typeorm';
 import { CLAIMABLE_RIDE_STATUSES } from '../common/enums/ride-status.enum';
 import { MatchingService } from '../matching/matching.service';
 import { PoolService } from '../pool/pool.service';
-import { MyPoolView, PoolManifestView } from '../pool/pool.types';
+import {
+  DriverTripView,
+  MyPoolView,
+  PoolManifestView,
+} from '../pool/pool.types';
 import { Ride } from '../ride/ride.entity';
 import { ZoneService } from '../zone/zone.service';
 import { RatingService } from '../rating/rating.service';
@@ -227,6 +231,26 @@ export class TeslaService {
    */
   async ratingSummary(driverId: string): Promise<DriverRatingView> {
     return this.ratingService.summaryForDriver(driverId);
+  }
+
+  /**
+   * The driver's finished trips, newest first (US-D6, PRD screen D6).
+   *
+   * Unlike the feed and the manifest, this does **not** require a Tesla. A driver
+   * who has not registered one has, by definition, no completed trips, and the
+   * correct answer for their history screen is the empty list its D6 empty state is
+   * built for — not a 404 that reads like a fault on a page the navigation offers
+   * them from day one. The query itself lives in `PoolService`, which owns pool
+   * reads (D13); this method only resolves which Tesla to ask about.
+   */
+  async listTrips(driverId: string): Promise<DriverTripView[]> {
+    const tesla = await this.teslaRepository.findOne({
+      where: { driver: { id: driverId } },
+    });
+    if (tesla === null) {
+      return [];
+    }
+    return this.poolService.listCompletedTrips(tesla.id);
   }
 
   /**

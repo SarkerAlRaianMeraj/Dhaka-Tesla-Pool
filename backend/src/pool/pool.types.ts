@@ -62,3 +62,30 @@ export type PoolMemberView = {
 export type MyPoolView = {
   pool: PoolManifestView | null;
 };
+
+/**
+ * One finished trip, as it appears in a driver's history (US-D6, PRD screen D6).
+ *
+ * `passengers` carries names, not fares: the manifest already shows the driver who
+ * is aboard, so a name is not new information, whereas a per-passenger fare is
+ * deliberately withheld everywhere the driver can see (PRD §6.5). The single money
+ * figure is the `totalPoysha` — the same pool total the manifest shows — so a driver
+ * can read what the trip was worth without comparing one passenger's price to
+ * another's.
+ *
+ * `completedAt` is when the trip actually finished, read from the ride status
+ * history rather than from the pool row's `updated_at`: the history is the
+ * append-only record of the transition (NFR-4) and cannot be moved by a later write
+ * to the pool, so the date a driver sees is the date the event happened.
+ */
+export type DriverTripView = {
+  poolId: string;
+  completedAt: Date;
+  plate: string;
+  model: string;
+  seatsUsed: number;
+  seatCapacity: number;
+  passengers: string[];
+  /** The pool total — the sum of every member's frozen fare. */
+  totalPoysha: number;
+};
