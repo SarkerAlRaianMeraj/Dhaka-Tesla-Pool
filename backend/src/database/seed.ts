@@ -79,11 +79,43 @@ const DEMO_WALLET_TOP_UP_POYSHA = 100_000;
 const BULLET_PLATE = 'DHAKA-TAXI-01';
 const BULLET_CAPACITY = 3;
 
+/**
+ * The cast, with the optional profile details filled in.
+ *
+ * Sign-up does not collect a mobile number or an address, so these are set through
+ * `AuthService.updateProfile` — the same path the profile screen uses — which keeps a
+ * seeded account indistinguishable from one a person completed by hand. The numbers
+ * are `+8801…` fiction; nothing calls them.
+ */
 const CAST = {
-  jashim: { name: 'Jashim', email: DEMO_DRIVER_EMAIL, role: Role.Driver },
-  nusrat: { name: 'Nusrat', email: 'nusrat@pool.test', role: Role.Passenger },
-  rafiq: { name: 'Rafiq', email: 'rafiq@pool.test', role: Role.Passenger },
-  shirin: { name: 'Shirin', email: 'shirin@pool.test', role: Role.Passenger },
+  jashim: {
+    name: 'Jashim',
+    email: DEMO_DRIVER_EMAIL,
+    role: Role.Driver,
+    mobileNumber: '+8801711000001',
+    address: 'House 12, Road 5, Dhanmondi, Dhaka 1205',
+  },
+  nusrat: {
+    name: 'Nusrat',
+    email: 'nusrat@pool.test',
+    role: Role.Passenger,
+    mobileNumber: '+8801711000002',
+    address: 'Apartment 4B, Road 11, Banani, Dhaka 1213',
+  },
+  rafiq: {
+    name: 'Rafiq',
+    email: 'rafiq@pool.test',
+    role: Role.Passenger,
+    mobileNumber: '+8801711000003',
+    address: 'House 7, Road 27, Gulshan 1, Dhaka 1212',
+  },
+  shirin: {
+    name: 'Shirin',
+    email: 'shirin@pool.test',
+    role: Role.Passenger,
+    mobileNumber: '+8801711000004',
+    address: 'House 3, Road 8, Dhanmondi, Dhaka 1205',
+  },
 } as const;
 
 async function main(): Promise<void> {
@@ -205,7 +237,13 @@ async function buildDemoScenario(app: INestApplicationContext): Promise<void> {
 
 async function register(
   auth: AuthService,
-  who: { name: string; email: string; role: Role },
+  who: {
+    name: string;
+    email: string;
+    role: Role;
+    mobileNumber: string;
+    address: string;
+  },
 ): Promise<AuthUserView> {
   const { user } = await auth.registerUser({
     name: who.name,
@@ -213,7 +251,15 @@ async function register(
     password: DEMO_PASSWORD,
     role: who.role,
   });
-  return user;
+
+  // Sign-up collects only name/email/password/role, so the optional profile details
+  // are applied the same way the profile screen applies them. The returned view is
+  // what the rest of the seed carries, so it already includes them.
+  const { user: withProfile } = await auth.updateProfile(user.id, {
+    mobileNumber: who.mobileNumber,
+    address: who.address,
+  });
+  return withProfile;
 }
 
 /**
