@@ -243,6 +243,14 @@ export type PoolManifest = {
   members: PoolMember[];
   /** Sum of every member's frozen fare — the pool total the driver sees (PRD D4). */
   poolTotalPoysha: number;
+  /**
+   * How far the trip has come, shared by everyone aboard (US-D5).
+   *
+   * `null` when nobody is aboard. Distinct from `status`, which is the *pool's*
+   * state and stays `"FORMING"` for the whole trip — so the control that drives the
+   * three driver taps (arrived, started, completed) reads this, not that.
+   */
+  tripStatus: RideStatus | null;
 };
 
 /**

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormError, PrimaryButton, TextInput } from "@/components/form-controls";
 import { Layout } from "@/components/Layout/layout";
+import { PrimaryAction } from "@/components/ui/button";
 import { Eyebrow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient, getErrorMessage, isUnauthorized } from "@/lib/apiClient";
@@ -17,11 +18,51 @@ import type {
   MyPool,
   MyTesla,
   PoolManifest,
+  RideStatus,
   Tesla,
   TeslaAvailability,
 } from "@/lib/types";
 
 const CAPACITY_OPTIONS = [1, 2, 3];
+
+/** The three driver actions that move a pool through the trip (US-D5). */
+type TripStep = "arrive" | "start" | "complete";
+
+/**
+ * The single trip tap the driver can make next, keyed by the trip's shared status
+ * (US-D5, PRD §5.3 `G -> H -> I -> J`).
+ *
+ * A map rather than three always-visible buttons, because exactly one step is legal
+ * at a time — the server refuses the rest (`PoolService.LIFECYCLE_STEPS`) — so a
+ * screen offering three would be offering two taps that can only fail. `COMPLETED`
+ * is deliberately absent: a finished trip has no next tap, and the "trip complete"
+ * note stands in its place.
+ */
+const NEXT_TRIP_ACTION: Partial<
+  Record<
+    RideStatus,
+    { step: TripStep; label: string; hint: string; pending: string }
+  >
+> = {
+  ACCEPTED: {
+    step: "arrive",
+    label: "Mark arrived",
+    hint: "Tells everyone aboard you have reached the pickup.",
+    pending: "Marking arrived...",
+  },
+  DRIVER_ARRIVED: {
+    step: "start",
+    label: "Start the trip",
+    hint: "Starting fixes each final fare, with the sharing discount if two or more are aboard.",
+    pending: "Starting...",
+  },
+  STARTED: {
+    step: "complete",
+    label: "Complete the trip",
+    hint: "Closes the pool so each passenger can settle and rate you.",
+    pending: "Completing...",
+  },
+};
 
 /**
  * The driver's Tesla: registration when they have none, summary and availability
@@ -383,6 +424,16 @@ const TeslaPage = () => {
 
   const isOnline = tesla?.availability === "ONLINE";
 
+  /*
+   * The trip tap to offer, or `undefined` when there is none: a pool with nobody
+   * aboard (`tripStatus: null`) or a trip that has already completed. Read from
+   * `tripStatus`, not `status` — see `NEXT_TRIP_ACTION` and the manifest type.
+   */
+  const nextTrip =
+    pool && pool.tripStatus !== null
+      ? NEXT_TRIP_ACTION[pool.tripStatus]
+      : undefined;
+
   return (
     <Layout>
       <div className="flex flex-col gap-1">
@@ -576,6 +627,26 @@ const TeslaPage = () => {
                   ))}
                 </ul>
               )}
+
+              {!isLoadingPool && nextTrip ? (
+                <div className="flex flex-col gap-3 border-t border-ink/8 pt-4">
+                  <p className="text-xs text-ink/55">{nextTrip.hint}</p>
+                  <PrimaryAction
+                    disabled={lifecycleAction !== null}
+                    onClick={() => void handleLifecycle(nextTrip.step)}
+                  >
+                    {lifecycleAction !== null
+                      ? nextTrip.pending
+                      : nextTrip.label}
+                  </PrimaryAction>
+                  <FormError>{lifecycleError}</FormError>
+                </div>
+              ) : !isLoadingPool && pool?.tripStatus === "COMPLETED" ? (
+                <p className="border-t border-ink/8 pt-4 text-sm text-ink/60">
+                  Trip complete. Your passengers can settle the fare and rate you
+                  now.
+                </p>
+              ) : null}
             </div>
           </Panel>
 
