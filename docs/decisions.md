@@ -286,6 +286,79 @@ trip and the demo dead-ended on the Tesla screen.
   is empty while a trip is under way — correct, but the empty-state copy
   ("No open requests right now.") does not yet say *why*. `ACTIVE` remains unused.
 
+### D38 — A profile is identity plus optional contact details, and it lives in `auth`
+
+Sign-up collects four things — name, email, password, role. The profile screen
+(US-D6, PRD screen D6) is where a person sees and edits who they are, and who they
+are is more than a name and an email.
+
+- **Chosen:** two nullable columns on `users` — `mobile_number varchar(20)` and
+  `address varchar(255)` — added by `1700000007000-AddUserProfileFields`. They travel
+  on `AuthUserView` / `GET /auth/me`, and are written through `POST /auth/profile`.
+  A password change is a separate `POST /auth/password`. Both roles get the same
+  `/profile`.
+- **Why optional, and only on the profile.** Neither field is in the SRS `users`
+  shape (§4.1) or the sign-up form, and an empty profile is a complete one — a person
+  is allowed not to publish a phone number. `null` is the single representation of
+  "not set", and a blank field from the form maps to `null`, so a value can always be
+  cleared; a field that can be set but never unset is not fully the person's own.
+- **Why `auth` and not a new `user` module.** `docs/architecture.md` already assigns
+  "register, login, logout, profile" to `auth`. A module earns its existence for a
+  boundary with its own rules (D18), and these columns are written by the same path
+  that creates the account; a `user` module here would be a folder around two
+  `UPDATE`s.
+- **Why the fields are on the view but not the token.** `role` and identity ride in
+  the JWT so authorisation never hits the database (NFR-1), but a phone number and a
+  home address do not need to be in a cookie that is sent with every request. Keeping
+  them out of `TokenClaims` keeps the token small and free of PII the guards never
+  read; the client gets them from `/auth/me`.
+- **Why POST named actions, not `PATCH`/`PUT`.** No route in this API uses `PATCH` or
+  `PUT`; every mutation is a named `POST` (`/auth/login`, `/rides/:id/cancel`,
+  `/tesla/arrive`). `/auth/profile` and `/auth/password` follow that, and splitting
+  the password into its own endpoint is what lets it be throttled and reasoned about
+  like the credential check it is.
+- **Why saving the profile re-issues the access cookie.** `name` and `email` are
+  signed into the JWT, so after a rename the old cookie would still verify but
+  describe the previous identity. Signing again keeps the claims and the row in step
+  without a token-version scheme. The password change deliberately does *not* revoke
+  the session (see trade-off 6).
+- **Cost:** every user read now selects two more columns; a profile save mints a
+  token (cheap, and it also refreshes the session); and `POST /auth/profile` answers
+  `409` when the email belongs to another account, mirroring registration, with the
+  unique index still the real guarantee.
+
+### D39 — Driver history is a pool summary, and a driver's screens share the rail
+
+US-D6 / screen D6 asks for a driver's past trips. The driver screen had no history,
+and the landing screen was a dead end with no way back to the driver's own profile.
+
+- **Chosen:** `GET /tesla/trips` returns `DriverTripView[]`; two new pages
+  (`/trips` and `/profile`); a role-aware `Sidebar`; and `/tesla`, `/trips`,
+  `/profile` all render inside the app shell instead of the global navbar.
+- **Why a trip is a pool, not a ride.** A pool carries several passengers to
+  *different* destinations — that is the product. So there is no single route to show
+  for a trip; the row shows the vehicle, who was aboard, when it finished, and the
+  pool total.
+- **Why the figure is the pool total, not "earnings".** Settlement only ever debits
+  the passenger (`PaymentService`); the driver's wallet is never credited. Labelling
+  the sum of frozen fares as earnings would be false, so it is the same pool total the
+  manifest already shows (PRD §6.5), and per-passenger fares stay withheld everywhere
+  a driver can see.
+- **Why `completedAt` comes from `ride_status_history`.** The status history is the
+  append-only record of the transition (NFR-4) and cannot be moved by a later write,
+  so the date shown is when the event happened. `pools.updated_at` is used only as a
+  fallback for a pool whose history is somehow absent.
+- **Why the endpoint returns `[]` for a driver with no Tesla** rather than a 404. The
+  history page is reachable from the rail from day one, and its D6 empty state is the
+  honest answer for someone who has not registered a vehicle yet — a 404 would read
+  as a fault on a page the navigation offers.
+- **Why the rail is shared.** There is one identity and two sets of screens; a second
+  navigation for drivers would drift from the first. Making `/tesla` bare moves it off
+  the global navbar, which is accepted: the rail is what persists across the driver's
+  requests, history and profile, and the navbar could not.
+- **Cost:** four routes now render `Sidebar`, and the passenger's `/rides` still uses
+  the navbar, so the two shells coexist by route rather than by a shared layout.
+
 ## Trade-offs we are knowingly accepting
 
 1. **Denormalised pool capacity (D10):** occupancy can drift from the Tesla's current capacity if a capacity were ever editable. It is fixed at registration, so the drift cannot occur today; a trigger would remove the assumption if that ever changes.
@@ -293,3 +366,4 @@ trip and the demo dead-ended on the Tesla screen.
 3. **Polling:** trades latency for simplicity. Documented as assumption A3.
 4. **Money in integer poysha:** no fractional poysha exist, so rounding rules are explicit and testable, at the cost of not supporting sub-unit pricing.
 5. **In-memory rate limiting (D35):** the counters are per-process, so N API replicas multiply the ceiling until a keyed, shared store is introduced. Exact for the MVP's single instance.
+6. **No session revocation on password change (D38):** the JWT is stateless and carries no version, so an already-issued cookie stays valid until it expires. Acceptable while sessions are single-device and short-lived; a `token_version` claim and one guard check would remove the assumption.

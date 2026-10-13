@@ -6,7 +6,7 @@ A ride-pooling MVP: passengers request multi-seat rides, a driver's Tesla can se
 
 > **Repository authorship.** The first 23 commits, up to and including the Phase 1 course-standards merge, were authored under a second GitHub account (`sania1234567890`) used during early development. Every commit from this point on is authored by `SarkerAlRaianMeraj`. History was deliberately not rewritten, because re-authoring would have invalidated every existing commit hash and the merge structure for no benefit to the code.
 
-> **Project status — Phases 0–8 complete (reproducibility and delivery).** Sign up, sign in, and land on a role-aware home screen; the eight Dhaka zones are served by the API. A passenger can price a journey, request a ride, list their rides, open one, join a matching pool, watch it move through arrival, departure and completion, settle by Cash or TeslaPay, and rate the driver. A driver can register the Tesla they drive, toggle its availability, see only the requests it can serve, claim seats into a pool up to the Tesla's capacity, and drive the pool through its lifecycle. Phase 7 closes the cross-cutting layer underneath all of it: one error envelope, request-id access logging, and a global rate limit. Phase 8 makes the whole system reproducible: a demo seed drives the real services to build the brief's cast and a workable pooled scenario, and Compose runs the migrations and then that seed before the API, so an empty machine reaches a populated demo with one command. See [`PROJECT_PLAN.md`](PROJECT_PLAN.md) for the phase-by-phase delivery plan and its acceptance gates.
+> **Project status — Phases 0–8 complete (reproducibility and delivery).** Sign up, sign in, and land on a role-aware home screen; the eight Dhaka zones are served by the API. A passenger can price a journey, request a ride, list their rides, open one, join a matching pool, watch it move through arrival, departure and completion, settle by Cash or TeslaPay, and rate the driver. A driver can register the Tesla they drive, toggle its availability, see only the requests it can serve, claim seats into a pool up to the Tesla's capacity, and drive the pool through its lifecycle. Both roles can edit their own profile — name, email, an optional mobile number and address — and change their password, and a driver has a history of completed trips. Phase 7 closes the cross-cutting layer underneath all of it: one error envelope, request-id access logging, and a global rate limit. Phase 8 makes the whole system reproducible: a demo seed drives the real services to build the brief's cast and a workable pooled scenario, and Compose runs the migrations and then that seed before the API, so an empty machine reaches a populated demo with one command. See [`PROJECT_PLAN.md`](PROJECT_PLAN.md) for the phase-by-phase delivery plan and its acceptance gates.
 >
 > *How Phase 2 was verified:* both apps build and lint clean; the three fares PRD §6.2 publishes are produced exactly from the seeded zone coordinates (35700, 33000, and 37950 poysha, with 34560 pooled); `POST /rides/quote` was confirmed against the database to write no rows, repeatedly; the schema's constraints were confirmed behaviourally rather than by reading `CREATE TABLE`, so an unknown status, a same-zone request, and 9 seats are all refused by PostgreSQL itself; another passenger's ride returns 404 rather than 403, and cancelling twice returns 409. The interactive browser pass — register → sign in → dashboard → price → request → list → detail → cancel → sign out — was run in headless Chrome and every screen, fare, and status was confirmed against the rendered DOM, including that the session cookie is not readable by scripts.
 >
@@ -218,6 +218,29 @@ server's quote for the selected zones, both selectors are populated from
 `GET /zones`, the navbar and footer are withheld on this route, the rail is 88px
 above 700px and absent below it, there is no horizontal overflow at 1280, 900 or
 390, and requesting a ride lands on the created ride's page.
+
+## The profile and the driver's screens
+
+Both roles own one `/profile`, and a driver's requests, history and profile all render
+inside the same 88px navigation rail (`AppShell`); `Chrome` withholds the global navbar
+and footer on `/dashboard`, `/tesla`, `/trips` and `/profile` so the rail is the only
+navigation on those routes.
+
+| On screen | Comes from |
+|---|---|
+| Your name, email, mobile and address | the session (`GET /auth/me`), written by `POST /auth/profile` |
+| Changing your password | `POST /auth/password`, which re-checks the current one |
+| Your Tesla and availability | `GET /tesla/me` |
+| Open requests you can serve | `GET /tesla/requests` |
+| Your completed trips | `GET /tesla/trips` — newest first |
+| Your rating average | `GET /tesla/rating` |
+
+Mobile number and address are optional and profile-only: sign-up still collects only
+name, email, password and role, and a blank field clears the value (it is sent as
+`null`). A trip row shows the vehicle, the people aboard and **the pool total** — the
+same figure the manifest shows. It is deliberately not labelled earnings: settlement
+only ever debits the passenger, so the driver's wallet is never credited (see
+[`docs/decisions.md`](docs/decisions.md) D38 and D39).
 
 ## Coding standards
 

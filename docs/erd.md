@@ -32,6 +32,8 @@ zones (n) ──────< (n) >────── corridors        zone_corr
 | email | varchar(180) | no | |
 | password_hash | varchar(255) | no | |
 | role | varchar(20) | no | |
+| mobile_number | varchar(20) | yes | |
+| address | varchar(255) | yes | |
 | tesla_pay_balance_poysha | integer | no | 0 |
 | created_at | timestamptz | no | now() |
 | updated_at | timestamptz | no | now() |

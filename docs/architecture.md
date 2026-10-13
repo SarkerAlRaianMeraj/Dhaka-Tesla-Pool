@@ -83,7 +83,7 @@ Three cross-cutting concerns that every route shares, added in Phase 7. Each is 
 
 NFR-1 is enforced in two layers, and the split is deliberate.
 
-- **Role** — `JwtAuthGuard` answers "is this caller signed in", and `RolesGuard` answers "may this role do this", from a `@Roles` decorator on the route. Passenger surfaces (`/rides`, `/wallet`) and driver surfaces (`/tesla`) are disjoint: an anonymous caller gets 401, a signed-in caller in the wrong role gets 403.
+- **Role** — `JwtAuthGuard` answers "is this caller signed in", and `RolesGuard` answers "may this role do this", from a `@Roles` decorator on the route. Passenger surfaces (`/rides`, `/wallet`) and driver surfaces (`/tesla`, `/tesla/trips`) are disjoint, while `/profile`, `/auth/me`, `/auth/profile` and `/auth/password` serve both roles: an anonymous caller gets 401, a signed-in caller in the wrong role gets 403.
 - **Ownership** — the acting account is taken from the verified token (`@CurrentUser`), never from a body or path parameter. Every ride, wallet and Tesla read or write is scoped by that id in the query, so a request for another account's resource returns **404, not 403** — the refusal does not confirm that the row exists.
 
 The one deliberate cross-account read is the driver's pool manifest, which names the passengers aboard because the driver has to know who is in the car. The passenger-facing ride view never carries another member's identity, and the matchable-request feed carries none at all: it lists a request's two zones, never who made it.
