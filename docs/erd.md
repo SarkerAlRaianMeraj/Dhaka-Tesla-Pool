@@ -1,10 +1,10 @@
 # Entity-relationship diagram
 
 Generated from the live database after `npm run migration:run`, so it reflects the
-migrations rather than a hand-maintained copy. Phase 4 covers `users`, `zones`,
-`corridors`, `zone_corridors`, `ride_requests`, `ride_status_history`, `teslas`,
-`pools`, and `pool_memberships`; the Phase 5-6 tables are listed at the end as not
-yet created.
+migrations rather than a hand-maintained copy. It covers every table the migrations
+create: `users`, `zones`, `corridors`, `zone_corridors`, `ride_requests`,
+`ride_status_history`, `teslas`, `pools`, `pool_memberships`, `payments`, and
+`ratings`.
 
 Every primary key is a UUID (D16) and the schema is built from versioned migrations
 rather than `synchronize` (D17).
@@ -20,6 +20,10 @@ teslas (1) ──────< (n) pools                   tesla_id, ON DELETE C
 pools (1) ──────< (n) pool_memberships         pool_id, ON DELETE RESTRICT
 ride_requests (1) ──< (n) ride_status_history  ride_request_id, ON DELETE CASCADE
 ride_requests (1) ──(1) pool_memberships       ride_request_id (US-R4: at most one seat anywhere, ON DELETE RESTRICT)
+ride_requests (1) ──(1) payments               ride_id (FR-F3: settled exactly once, ON DELETE RESTRICT)
+users (1) ──────< (n) payments                 payer_id, ON DELETE RESTRICT
+ride_requests (1) ──(1) ratings                ride_id (US-T1: one rating per ride, ON DELETE RESTRICT)
+users (1) ──────< (n) ratings                  rater_id, driver_id, ON DELETE RESTRICT
 zones (n) ──────< (n) >────── corridors        zone_corridors (join table)
 ```
 
@@ -231,18 +235,75 @@ Tesla that can never fill again. There is no delete endpoint today, so nothing h
 this; the only consequence is that any future account deletion must deal with held
 seats first — a loud constraint is the intended outcome, not an accident.
 
-## Not yet created
+## payments
 
-`payments` and `ratings` arrive in Phases 5-6, per SRS §4.3. The SRS also lists
-`vehicles` and `pool_members`; this project calls the former `teslas` and the latter
-`pool_memberships` (with a `seat_capacity` column where the SRS's capacity is
-enforced — `docs/architecture.md` §4 and D12/D13).
+| Column | Type | Null | Default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| method | varchar(20) | no | |
+| amount_poysha | integer | no | |
+| ride_id | uuid | no | |
+| payer_id | uuid | no | |
+| created_at | timestamptz | no | now() |
+
+- PK `payments_pkey`
+- FK `ride_id -> ride_requests.id` ON DELETE RESTRICT
+- FK `payer_id -> users.id` ON DELETE RESTRICT
+- CHECK `ck_payments_method`: `method IN ('CASH','TESLAPAY')`
+- CHECK `ck_payments_amount_non_negative`: `amount_poysha >= 0`
+- UNIQUE `uq_payments_ride (ride_id)` — one settled fare per ride (FR-F3)
+- INDEX `idx_payments_payer (payer_id)`
+
+`ride_id` is unique, which is what makes "paid exactly once" a database fact rather
+than a hopeful read-then-write: two concurrent submissions cannot both record a
+settlement, and the loser is reported as a conflict (the same shape as D12).
+`amount_poysha` is copied from the ride's final fare at the settle transition rather
+than joined, so a later correction to the fare rule or a zone coordinate cannot move
+what was already paid (US-F1); the copy and the TeslaPay debit are written in one
+transaction, so the recorded amount and the balance movement cannot disagree.
+
+Neither foreign key cascades: a settled row is audit data (US-R5), so deleting a user
+or a ride must fail loudly rather than erase what was paid.
+
+## ratings
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| stars | smallint | no | |
+| ride_id | uuid | no | |
+| rater_id | uuid | no | |
+| driver_id | uuid | no | |
+| created_at | timestamptz | no | now() |
+
+- PK `ratings_pkey`
+- FK `ride_id -> ride_requests.id` ON DELETE RESTRICT
+- FK `rater_id -> users.id` ON DELETE RESTRICT
+- FK `driver_id -> users.id` ON DELETE RESTRICT
+- CHECK `ck_ratings_stars_range`: `1 <= stars <= 5`
+- UNIQUE `uq_ratings_ride (ride_id)` — one rating per ride (US-T1)
+- INDEX `idx_ratings_driver (driver_id)`
+
+`ride_id` is unique, which is the acceptance criterion "recorded once": a passenger
+who has already rated gets a conflict rather than a second row. `driver_id` is
+denormalised from the ride — the driver is `pools.tesla.driver` two joins away — so it
+keeps a driver's average a single indexed lookup and freezes *who was rated* at the
+moment of rating, the same reason `payments.amount_poysha` is copied. `stars` is
+bounded 1..5 by the database, so an out-of-range rating fails loudly instead of
+rendering a badge the UI cannot draw.
+
+## SRS naming
+
+Two tables carry a different name than the SRS (§4.1) uses: the SRS's `vehicles` is
+this schema's `teslas`, and its `pool_members` is `pool_memberships` (with a
+`seat_capacity` column where the SRS's capacity is enforced — `docs/architecture.md`
+§4 and D12/D13). `payments` and `ratings` keep the SRS names (SRS §4.3).
 
 ## Reproducing
 
 ```bash
 cd backend
-npm run migration:run        # applies 1700000001000..1700000004000
+npm run migration:run        # applies 1700000001000..1700000007000
 ```
 
 Targeting a test database reuses the same runner:
