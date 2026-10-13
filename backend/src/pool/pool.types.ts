@@ -1,3 +1,4 @@
+import { RideStatus } from '../common/enums/ride-status.enum';
 import { PoolStatus } from './pool-status.enum';
 
 /**
@@ -21,6 +22,22 @@ export type PoolManifestView = {
   members: PoolMemberView[];
   /** Sum of every member's frozen fare, which is what PRD D4 calls the pool total. */
   poolTotalPoysha: number;
+  /**
+   * How far the trip has come, as one state shared by everyone aboard (US-D5).
+   *
+   * This is *not* `status` above. `status` is the pool's own lifecycle and stays
+   * `FORMING` for the whole trip — it only becomes `COMPLETED` at the end — so a
+   * driver screen that read it could not tell `arrive` from `start` and a driver
+   * had no way to move the trip at all. This field carries the members' ride
+   * state instead, which is what the three driver taps advance.
+   *
+   * A single value rather than a status per member, because the pool moves as one:
+   * `advancePoolLifecycle` refuses unless every member is in the same `from` state,
+   * and `claim` stops boarding once the trip is under way, so the members can never
+   * disagree. `null` when nobody is aboard — an open pool every passenger has
+   * cancelled out of, which has no trip to advance.
+   */
+  tripStatus: RideStatus | null;
 };
 
 /** One seat held by one passenger. No fare, by PRD §6.5. */

@@ -256,6 +256,36 @@ fails the second, and it drifts from the code that actually prices a ride.
 - **Why production is refused.** `NODE_ENV=production` with the flag on is refused unless `--force` is passed, so a stray `SEED_DEMO_SCENARIO=true` cannot quietly plant demo accounts on a real deployment. The guard is checked before any database connection, using the same `buildConfiguration` the API uses.
 - **Cost:** the API now waits on one more one-shot container, and the seed assumes migrations have already run — the Compose graph enforces the order and `npm run seed` documents it. The demo's emails and its one shared password are published in the README on purpose; they are credentials for a throwaway scenario, not for anything real.
 
+### D37 — The trip's stage is a manifest field, and boarding closes at arrive
+
+A driver could accept a request and then go no further. The three lifecycle taps
+(`arrive`, `start`, `complete`) had existed in the API since Phase 5, but the
+driver screen had no button for them, so the pool sat at `FORMING` for the whole
+trip and the demo dead-ended on the Tesla screen.
+
+- **Chosen:** `PoolManifestView.tripStatus` (`RideStatus | null`) reports the state
+  the three taps advance — `ACCEPTED`, `DRIVER_ARRIVED`, `STARTED` — and
+  `frontend/app/tesla/page.tsx` renders the one next tap from it
+  (`NEXT_TRIP_ACTION`). `null` when nobody is aboard.
+- **Why a new field and not the existing `status`.** `PoolStatus` is the *pool's*
+  lifecycle: it is written `FORMING` when the pool opens and only becomes
+  `COMPLETED` at the very end, so it cannot distinguish `arrive` from `start`. A
+  screen driving the taps from it had nothing to render, which is exactly the gap
+  this fixes. The members' ride state is the thing the taps actually move.
+- **Why one shared value, not a status per member.** The pool moves as one:
+  `advancePoolLifecycle` refuses unless *every* member is in the step's `from`
+  state. So the members are always in the same state, and a single field says so
+  once rather than making each client re-derive it.
+- **Boarding closes at `arrive` (PRD §5.3).** Deriving a shared `tripStatus` only
+  holds if the members cannot disagree, so `claim` now refuses to add a passenger
+  once the trip has moved on (`TRIP_UNDER_WAY`), and `poolForFeed` reports zero open
+  seats so the feed empties instead of offering an accept that would be refused.
+  This is the behaviour the `PoolStatus.ACTIVE` note always described; it is
+  enforced here from the members rather than by writing a third pool state.
+- **Cost:** the manifest gained a field and the claim path one guard, and the feed
+  is empty while a trip is under way — correct, but the empty-state copy
+  ("No open requests right now.") does not yet say *why*. `ACTIVE` remains unused.
+
 ## Trade-offs we are knowingly accepting
 
 1. **Denormalised pool capacity (D10):** occupancy can drift from the Tesla's current capacity if a capacity were ever editable. It is fixed at registration, so the drift cannot occur today; a trigger would remove the assumption if that ever changes.

@@ -97,6 +97,10 @@ export class PoolService {
   static readonly NO_PASSENGERS =
     'You have no passengers aboard, so there is no trip to advance.';
 
+  /** PRD §5.3: `arrive` is the driver's decision to stop taking passengers. */
+  static readonly TRIP_UNDER_WAY =
+    'This trip is already under way and is not taking more passengers';
+
   /**
    * The three driver lifecycle actions, each stated as the statuses it requires
    * and writes (US-D5). `finalize` marks the one step that prices the trip; the
@@ -488,6 +492,7 @@ export class PoolService {
 
     const request = await this.loadRequest(manager, rideId);
     const members = await this.loadMembers(manager, lockedPool.id);
+    PoolService.assertBoardingOpen(members);
     PoolService.assertCompatible(request, members, await this.corridorIndex());
 
     const seats = request.seatsRequested;
@@ -661,6 +666,23 @@ export class PoolService {
   }
 
   /**
+   * PRD §5.3: `arrive` is where boarding stops.
+   *
+   * `advancePoolLifecycle` moves every member together and requires them all to be
+   * in the step's `from` state, so a member added after the trip has already moved
+   * would sit a step behind the rest and wedge the next tap for everyone. Refusing
+   * the claim here is what keeps "every member of an open pool shares one state"
+   * true — the invariant `PoolManifestView.tripStatus` reports.
+   *
+   * The common case, a pool with nobody aboard, has no trip and boards freely.
+   */
+  private static assertBoardingOpen(members: PoolMembership[]): void {
+    if (members.some((m) => m.rideRequest.status !== RideStatus.ACCEPTED)) {
+      throw new ConflictException(PoolService.TRIP_UNDER_WAY);
+    }
+  }
+
+  /**
    * PRD §6.1, applied against every member already aboard.
    *
    * Every member, not merely the first incompatible one a convenient query might
@@ -725,8 +747,17 @@ export class PoolService {
       return null;
     }
 
+    // PRD §5.3: `arrive` stops boarding, so a pool whose trip has moved on fits no
+    // one. Reporting zero open seats lets the feed's own filter drop every request,
+    // rather than surfacing an accept the claim would refuse (assertBoardingOpen).
+    const boardingOpen = pool.memberships.every(
+      (membership) => membership.rideRequest.status === RideStatus.ACCEPTED,
+    );
+
     return {
-      openSeats: Math.max(0, pool.seatCapacity - pool.occupiedSeats),
+      openSeats: boardingOpen
+        ? Math.max(0, pool.seatCapacity - pool.occupiedSeats)
+        : 0,
       anchors: pool.memberships.map((membership) => ({
         pickupZoneCode: membership.rideRequest.pickupZone.code,
         destinationZoneCode: membership.rideRequest.destinationZone.code,
@@ -826,6 +857,11 @@ export class PoolService {
         (total, row) => total + row.passengerFarePoysha,
         0,
       ),
+      // US-D5: the trip state the driver's three taps advance. Every member shares
+      // it (`advancePoolLifecycle` moves them in one transaction and `claim` refuses
+      // to board once it has moved), so the first seat speaks for the pool. `null`
+      // when the pool is empty, which is the D4 "everyone cancelled" state.
+      tripStatus: rows.length === 0 ? null : rows[0].rideRequest.status,
     };
   }
 }
