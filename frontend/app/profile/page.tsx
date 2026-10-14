@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/dashboard/AppShell";
+import { TeslaPayTopUp } from "@/components/dashboard/TeslaPayTopUp";
 import { FormError, PrimaryButton, TextInput } from "@/components/form-controls";
 import { Eyebrow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -363,12 +364,18 @@ const ProfilePage = () => {
                 Your wallet
               </h2>
               <p className="text-xs text-ink/55">
-                Your simulated TeslaPay balance. Top-ups are on the dashboard.
+                {isDriver
+                  ? "Your simulated TeslaPay balance."
+                  : "Your simulated TeslaPay balance. Add money to pay a fare in the app."}
               </p>
             </div>
             <p className="font-display text-2xl font-semibold tabular-nums text-ink">
               {formatPoysha(user.teslaPayBalancePoysha)}
             </p>
+            {/* TeslaPay top-up is the passenger's own; the API restricts the route
+                to the passenger role, so a driver is not offered a control that
+                would answer 403. */}
+            {isDriver ? null : <TeslaPayTopUp />}
           </div>
         </Panel>
 

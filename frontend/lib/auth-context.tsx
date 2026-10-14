@@ -17,7 +17,7 @@ import type {
   ProfileData,
   RegisterData,
 } from "./schemas";
-import type { LoginResponse, RegisterResponse, SessionUser } from "./types";
+import type { LoginResponse, RegisterResponse, SessionUser, Wallet } from "./types";
 
 /**
  * Client-side session state.
@@ -40,6 +40,8 @@ type AuthContextValue = {
   refresh: () => Promise<void>;
   updateProfile: (data: ProfileData) => Promise<SessionUser>;
   changePassword: (data: ChangePasswordData) => Promise<void>;
+  /** Adds to the passenger's simulated TeslaPay balance (FR-F3). */
+  topUp: (amountPoysha: number) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -136,6 +138,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [],
   );
 
+  /**
+   * Funds the wallet, then re-reads the session (FR-F3, screen P5).
+   *
+   * The API answers with the new balance, but `refresh` is used rather than that
+   * one number: the balance lives in the session cookie's user, and re-reading it
+   * is what keeps the topbar, the profile card and any fare check from disagreeing
+   * about how much the passenger has.
+   */
+  const topUp = useCallback(
+    async (amountPoysha: number): Promise<void> => {
+      await apiClient.post<Wallet>("/wallet/top-up", { amountPoysha });
+      await refresh();
+    },
+    [refresh],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -146,6 +164,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       refresh,
       updateProfile,
       changePassword,
+      topUp,
     }),
     [
       user,
@@ -156,6 +175,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       refresh,
       updateProfile,
       changePassword,
+      topUp,
     ],
   );
 

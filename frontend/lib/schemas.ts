@@ -147,6 +147,27 @@ export const changePasswordSchema = z
 export type ProfileData = z.infer<typeof profileSchema>;
 export type ChangePasswordData = z.infer<typeof changePasswordSchema>;
 
+/**
+ * The TeslaPay top-up form (FR-F3, screen P5).
+ *
+ * The API takes whole poysha and caps a single top-up at 10,000,000 (Tk 100,000);
+ * the form asks in Taka and multiplies by 100 at submit, so the passenger never
+ * types a paisa amount. Whole Taka is a deliberate simplification of the API's
+ * poysha amount — a simulated wallet has no use for paisa, and integer Taka avoids
+ * the float that `7.10 * 100` would introduce before the amount ever left the
+ * browser. The bounds are the API's own ceiling divided by 100, so the form cannot
+ * build a request the server will reject.
+ */
+export const topUpSchema = z.object({
+  amountTaka: z.coerce
+    .number({ message: "Enter an amount to add" })
+    .int("Enter a whole number of Taka")
+    .min(1, "Add at least Tk 1")
+    .max(100000, "A single top-up cannot exceed Tk 100,000"),
+});
+
+export type TopUpData = z.infer<typeof topUpSchema>;
+
 /** First message from a failed parse, which is all a single-line banner shows. */
 export const firstIssue = (error: z.ZodError): string =>
   error.issues[0]?.message ?? "Check the form and try again";

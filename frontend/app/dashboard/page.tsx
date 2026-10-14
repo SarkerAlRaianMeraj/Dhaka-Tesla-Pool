@@ -8,6 +8,7 @@ import { BookingPanel } from "@/components/dashboard/BookingPanel";
 import { LastRideStrip } from "@/components/dashboard/LastRideStrip";
 import { MapPanel } from "@/components/dashboard/MapPanel";
 import { RideStatusPanel } from "@/components/dashboard/RideStatusPanel";
+import { TeslaPayTopUp } from "@/components/dashboard/TeslaPayTopUp";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { FormError } from "@/components/form-controls";
 import { Eyebrow, Panel } from "@/components/ui/panel";
@@ -209,6 +210,19 @@ const PassengerHome = ({ user }: { user: SessionUser }) => {
           />
           <RideStatusPanel ride={activeRide} />
           <LastRideStrip ride={lastRide} />
+          <Panel as="section" className="animate-rise">
+            <div className="flex flex-col gap-4 px-6 py-5">
+              <div className="flex flex-col gap-1">
+                <h2 className="font-display text-lg font-semibold text-ink">
+                  Add money
+                </h2>
+                <p className="text-xs text-ink/55">
+                  Top up your simulated TeslaPay balance to pay a fare in the app.
+                </p>
+              </div>
+              <TeslaPayTopUp />
+            </div>
+          </Panel>
           <p className="px-2 text-xs text-forest/50">
             <Link href="/rides" className="link link-hover">
               All my rides
