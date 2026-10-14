@@ -1,6 +1,14 @@
 "use client";
 
-import { CarFront, History, Home, Route, UserRound, Zap } from "lucide-react";
+import {
+  CarFront,
+  History,
+  Home,
+  LogOut,
+  Route,
+  UserRound,
+  Zap,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -8,13 +16,19 @@ import { useAuth } from "@/lib/auth-context";
 /**
  * The 88px floating navigation rail.
  *
- * Fixed width, vertically centred content, and the avatar pushed to the bottom with
- * `mt-auto` so it sits on the rail's floor rather than under the links.
+ * Fixed width, vertically centred content, and the identity-and-exit pair pushed to
+ * the bottom with `mt-auto` so it sits on the rail's floor rather than under the links.
  *
  * The rail is role-aware, because the two roles share one identity but not one set
  * of screens: a passenger rides (`/rides`), a driver serves requests (`/tesla`) and
  * reviews finished work (`/trips`). Both lead to Home and to the profile, which is
  * the one screen they genuinely have in common.
+ *
+ * The floor carries the identity and the exit: the avatar opens the profile, and the
+ * sign-out button below it ends the session. The exit has to live here because every
+ * route the rail frames is a bare one — `chrome.tsx` withholds the global navbar, and
+ * with it the navbar's own sign-out — so without this a signed-in user has no way out
+ * of their own screens.
  *
  * The design's fourth item, Wallet, is still absent. Unlike Profile — which now has
  * a real `/profile` page behind it — there is no `/wallet` route, and a nav item
@@ -23,7 +37,7 @@ import { useAuth } from "@/lib/auth-context";
  */
 export const Sidebar = () => {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const links =
     user?.role === "driver"
@@ -81,7 +95,7 @@ export const Sidebar = () => {
         })}
       </nav>
 
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col items-center gap-3">
         <Link
           href="/profile"
           aria-label="Open profile"
@@ -90,6 +104,15 @@ export const Sidebar = () => {
         >
           {initials}
         </Link>
+        <button
+          type="button"
+          onClick={() => void logout()}
+          aria-label="Sign out"
+          title="Sign out"
+          className="grid size-[46px] place-items-center rounded-[15px] text-forest/42 transition duration-200 hover:-translate-y-0.5 hover:bg-ink/5 hover:text-forest"
+        >
+          <LogOut size={19} />
+        </button>
       </div>
     </aside>
   );

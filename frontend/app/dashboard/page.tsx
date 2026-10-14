@@ -31,13 +31,7 @@ import type { MyTesla, SessionUser, Tesla } from "@/lib/types";
  * The Tesla summary is read from `/tesla/me` — the same endpoint the `/tesla` screen
  * uses — so the two can never disagree about the plate or the online state.
  */
-const DriverHome = ({
-  user,
-  onSignOut,
-}: {
-  user: SessionUser;
-  onSignOut: () => void;
-}) => {
+const DriverHome = ({ user }: { user: SessionUser }) => {
   const router = useRouter();
   const [tesla, setTesla] = useState<Tesla | null>(null);
   const [isLoadingTesla, setIsLoadingTesla] = useState(true);
@@ -162,12 +156,6 @@ const DriverHome = ({
           </Link>
         ))}
       </nav>
-
-      <p className="text-xs text-ink/50">
-        <button type="button" onClick={onSignOut} className="link link-hover">
-          Sign out
-        </button>
-      </p>
     </AppShell>
   );
 };
@@ -183,13 +171,7 @@ const DriverHome = ({
  * The rail lives in `AppShell`, and `Chrome` withholds the navbar and footer on this
  * route instead of the dashboard hiding them from under a global shell.
  */
-const PassengerHome = ({
-  user,
-  onSignOut,
-}: {
-  user: SessionUser;
-  onSignOut: () => void;
-}) => {
+const PassengerHome = ({ user }: { user: SessionUser }) => {
   const router = useRouter();
   const goToLogin = useCallback(() => router.replace("/login"), [router]);
 
@@ -227,14 +209,6 @@ const PassengerHome = ({
           <RideStatusPanel ride={activeRide} />
           <LastRideStrip ride={lastRide} />
           <p className="px-2 text-xs text-forest/50">
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="link link-hover"
-            >
-              Sign out
-            </button>
-            {" · "}
             <Link href="/rides" className="link link-hover">
               All my rides
             </Link>
@@ -262,7 +236,7 @@ const PassengerHome = ({
  */
 const DashboardPage = () => {
   const router = useRouter();
-  const { user, isLoading, logout } = useAuth();
+  const { user, isLoading } = useAuth();
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login");
@@ -276,12 +250,10 @@ const DashboardPage = () => {
 
   if (!user) return null;
 
-  const onSignOut = () => void logout();
-
   return user.role === "driver" ? (
-    <DriverHome user={user} onSignOut={onSignOut} />
+    <DriverHome user={user} />
   ) : (
-    <PassengerHome user={user} onSignOut={onSignOut} />
+    <PassengerHome user={user} />
   );
 };
 
