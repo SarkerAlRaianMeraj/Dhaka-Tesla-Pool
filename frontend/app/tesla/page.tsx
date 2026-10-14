@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormError, PrimaryButton, TextInput } from "@/components/form-controls";
 import { AppShell } from "@/components/dashboard/AppShell";
-import { PrimaryAction } from "@/components/ui/button";
+import { PrimaryAction, QuietAction } from "@/components/ui/button";
 import { Eyebrow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient, getErrorMessage, isUnauthorized } from "@/lib/apiClient";
@@ -125,6 +125,19 @@ const TeslaPage = () => {
   const [lifecycleError, setLifecycleError] = useState<string | undefined>(
     undefined,
   );
+
+  /*
+   * E4: dropping one passenger from the trip. Kept per membership id, exactly like
+   * `acceptingId`/`acceptErrors` above, so the confirm and any refusal land on the
+   * row they concern instead of on a shared line the driver has to match back up.
+   */
+  const [confirmingMemberId, setConfirmingMemberId] = useState<string | null>(
+    null,
+  );
+  const [releasingMemberId, setReleasingMemberId] = useState<string | null>(
+    null,
+  );
+  const [releaseErrors, setReleaseErrors] = useState<Record<string, string>>({});
 
   // The session decides whether this page exists for the caller at all, so the
   // role check happens here rather than letting four requests come back 403.
@@ -354,6 +367,45 @@ const TeslaPage = () => {
     }
   };
 
+  const handleReleaseMember = async (membershipId: string): Promise<void> => {
+    setReleasingMemberId(membershipId);
+    setReleaseErrors((previous) => {
+      const next = { ...previous };
+      delete next[membershipId];
+      return next;
+    });
+    try {
+      /*
+       * The API answers with the manifest as it now stands — the same pool minus
+       * that passenger, or `pool: null` when they were the last one — so the row
+       * disappears in the same render that reports success, with no second read
+       * that could briefly disagree with what was stored.
+       */
+      const response = await apiClient.post<MyPool>(
+        `/tesla/pool/members/${membershipId}/cancel`,
+      );
+      if (cancelledRef.current) return;
+      setPool(response.data.pool);
+      await fetchRequests();
+    } catch (caught) {
+      if (cancelledRef.current) return;
+      if (isUnauthorized(caught)) {
+        router.replace("/login");
+        return;
+      }
+      setReleaseErrors((previous) => ({
+        ...previous,
+        [membershipId]: getErrorMessage(
+          caught,
+          "Could not drop that passenger.",
+        ),
+      }));
+    } finally {
+      setReleasingMemberId(null);
+      setConfirmingMemberId(null);
+    }
+  };
+
   const handleRegister = async (
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -433,6 +485,16 @@ const TeslaPage = () => {
     pool && pool.tripStatus !== null
       ? NEXT_TRIP_ACTION[pool.tripStatus]
       : undefined;
+
+  /*
+   * Whether a passenger may still be dropped (E4): before the trip is under way,
+   * which is exactly while the next tap is still "arrive" or "start". Once the
+   * driver has started carrying passengers the seats are committed and the server
+   * refuses, so no row offers the control either.
+   */
+  const canReleaseMembers =
+    pool !== null &&
+    (pool.tripStatus === "ACCEPTED" || pool.tripStatus === "DRIVER_ARRIVED");
 
   return (
     <AppShell>
@@ -610,24 +672,83 @@ const TeslaPage = () => {
                   {pool.members.map((member) => (
                     <li
                       key={member.membershipId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper/70 px-4 py-3"
+                      className="flex flex-col gap-2 rounded-2xl bg-paper/70 px-4 py-3"
                     >
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="font-display text-sm font-medium text-ink">
-                          {member.passengerName}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span className="font-display text-sm font-medium text-ink">
+                            {member.passengerName}
+                          </span>
+                          <span className="text-xs text-ink/55">
+                            {member.pickupZoneName} to{" "}
+                            {member.destinationZoneName}
+                          </span>
                         </span>
-                        <span className="text-xs text-ink/55">
-                          {member.pickupZoneName} to {member.destinationZoneName}
+                        <span className="flex items-center gap-3 text-xs text-ink/55">
+                          <span>{formatSeats(member.seats)}</span>
+                          <span>joined {formatTimestamp(member.joinedAt)}</span>
+                          {canReleaseMembers &&
+                          confirmingMemberId !== member.membershipId ? (
+                            <QuietAction
+                              disabled={releasingMemberId !== null}
+                              onClick={() =>
+                                setConfirmingMemberId(member.membershipId)
+                              }
+                            >
+                              Cancel
+                            </QuietAction>
+                          ) : null}
                         </span>
-                      </span>
-                      <span className="flex items-center gap-3 text-xs text-ink/55">
-                        <span>{formatSeats(member.seats)}</span>
-                        <span>joined {formatTimestamp(member.joinedAt)}</span>
-                      </span>
+                      </div>
+
+                      {/*
+                        Two steps, because a booked seat is not un-dropped by
+                        tapping again: the confirm names the passenger, says where
+                        their ride goes, and offers a way out. Every other row is
+                        left exactly as it was.
+                      */}
+                      {confirmingMemberId === member.membershipId ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/70 px-3 py-2">
+                          <span className="text-xs text-ink/70">
+                            Drop {member.passengerName} from this trip? Their ride
+                            goes back to the pool for another Tesla to pick up.
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <QuietAction
+                              disabled={releasingMemberId !== null}
+                              onClick={() =>
+                                void handleReleaseMember(member.membershipId)
+                              }
+                            >
+                              {releasingMemberId === member.membershipId
+                                ? "Dropping..."
+                                : "Yes, drop them"}
+                            </QuietAction>
+                            <QuietAction
+                              disabled={releasingMemberId !== null}
+                              onClick={() => setConfirmingMemberId(null)}
+                            >
+                              Keep them
+                            </QuietAction>
+                          </span>
+                        </div>
+                      ) : null}
+
+                      <FormError>
+                        {releaseErrors[member.membershipId]}
+                      </FormError>
                     </li>
                   ))}
                 </ul>
               )}
+
+              {!isLoadingPool && canReleaseMembers ? (
+                <p className="text-xs text-ink/55">
+                  Has someone not shown up? Drop them before you set off and their
+                  ride goes back into the pool for another Tesla; everyone else
+                  still travels.
+                </p>
+              ) : null}
 
               {!isLoadingPool && nextTrip ? (
                 <div className="flex flex-col gap-3 border-t border-ink/8 pt-4">
