@@ -56,6 +56,28 @@ export const isClaimableRideStatus = (status: RideStatus): boolean =>
   CLAIMABLE_RIDE_STATUSES.includes(status);
 
 /**
+ * The states that end a ride's life (PRD §5.2).
+ *
+ * `COMPLETED` and `CANCELLED` are equally final: a passenger whose trip finished
+ * and a passenger who withdrew it are both free to request again. Every other
+ * state is still "open" — it holds a promise or a seat — so the one-open-request
+ * rule is defined as the complement of this list, not as a third list of its own.
+ *
+ * Deliberately not derived from `CANCELLABLE` or `CLAIMABLE`: those answer "may I
+ * cancel this?" and "may a driver claim this?", which are different questions
+ * about the same lifecycle. Adding a state could change one answer without
+ * changing the others, and a shared list would make that a single edit with
+ * three meanings.
+ */
+export const TERMINAL_RIDE_STATUSES: readonly RideStatus[] = [
+  RideStatus.COMPLETED,
+  RideStatus.CANCELLED,
+];
+
+export const isTerminalRideStatus = (status: RideStatus): boolean =>
+  TERMINAL_RIDE_STATUSES.includes(status);
+
+/**
  * Plain-language labels for the passenger, per the messaging rules in PRD §5.6.
  *
  * A bare `DRIVER_ARRIVED` tells a passenger nothing about what to do next, which is

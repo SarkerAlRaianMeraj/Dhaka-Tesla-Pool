@@ -5,11 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Not, QueryFailedError, Repository } from 'typeorm';
 import {
   isCancellableRideStatus,
   RIDE_STATUS_LABELS,
   RideStatus,
+  TERMINAL_RIDE_STATUSES,
 } from '../common/enums/ride-status.enum';
 import { ZoneService, ZoneView } from '../zone/zone.service';
 import { MatchingService } from '../matching/matching.service';
@@ -43,6 +44,13 @@ const READ_RELATIONS = {
   destinationZone: true,
   statusHistory: true,
 };
+
+/**
+ * The partial unique index that enforces one open ride per passenger (D40).
+ * Spelled the same as the migration so the "which rule did I hit?" check is a
+ * name comparison rather than a guess from the message Postgres happened to print.
+ */
+const ONE_OPEN_RIDE_CONSTRAINT = 'uq_ride_requests_one_open_per_passenger';
 
 @Injectable()
 export class RideService {
@@ -102,41 +110,110 @@ export class RideService {
    * matcher then runs (PRD's "< 60 s from request to MATCHED" is < 60 ms here),
    * and if an online Tesla can already carry it the returned ride reads
    * `MATCHED` — the two-step chain is written in the same request that caused it.
+   *
+   * A passenger may hold only one open request at a time (D40). The check is
+   * taken before the journey is even resolved, so a second request is refused
+   * without a database round trip for zones it will never use. That read and the
+   * insert are not one atomic step, so the partial unique index is the real
+   * guarantee: a simultaneous pair both pass the read, exactly one insert wins,
+   * and the loser's `23505` is translated into the same 409 the pre-check raises.
    */
   async createRequest(
     createRideRequestDto: CreateRideRequestDto,
     passengerId: string,
   ): Promise<RideView> {
+    await this.assertNoOpenRide(passengerId);
+
     const { pickup, destination, distanceKm } =
       await this.resolveJourney(createRideRequestDto);
 
     const fare = estimateFare(distanceKm);
 
-    const saved = await this.dataSource.transaction(async (manager) => {
-      const ride = await manager.getRepository(Ride).save(
-        manager.getRepository(Ride).create({
-          passenger: { id: passengerId } as Ride['passenger'],
-          pickupZone: { id: pickup.id } as Ride['pickupZone'],
-          destinationZone: { id: destination.id } as Ride['destinationZone'],
-          seatsRequested: createRideRequestDto.seatsRequested,
-          distanceKm: distanceKm.toFixed(2),
-          fareEstimatePoysha: fare.totalPoysha,
-          status: RideStatus.REQUESTED,
-        }),
-      );
+    let saved: Ride;
+    try {
+      saved = await this.dataSource.transaction(async (manager) => {
+        const ride = await manager.getRepository(Ride).save(
+          manager.getRepository(Ride).create({
+            passenger: { id: passengerId } as Ride['passenger'],
+            pickupZone: { id: pickup.id } as Ride['pickupZone'],
+            destinationZone: { id: destination.id } as Ride['destinationZone'],
+            seatsRequested: createRideRequestDto.seatsRequested,
+            distanceKm: distanceKm.toFixed(2),
+            fareEstimatePoysha: fare.totalPoysha,
+            status: RideStatus.REQUESTED,
+          }),
+        );
 
-      await manager.getRepository(RideStatusHistory).save({
-        ride: { id: ride.id } as Ride,
-        fromStatus: null,
-        toStatus: RideStatus.REQUESTED,
+        await manager.getRepository(RideStatusHistory).save({
+          ride: { id: ride.id } as Ride,
+          fromStatus: null,
+          toStatus: RideStatus.REQUESTED,
+        });
+
+        return ride;
       });
-
-      return ride;
-    });
+    } catch (error) {
+      throw this.explainOpenRideConflict(error);
+    }
 
     await this.matchingService.reconcile();
 
     return this.findOneOwned(saved.id, passengerId);
+  }
+
+  /**
+   * Refuses the request when the passenger already has an open ride (D40).
+   *
+   * "Open" is every state that is not terminal, so a finished or withdrawn ride
+   * frees the passenger to book again while a live one — including a trip already
+   * under way — does not.
+   */
+  private async assertNoOpenRide(passengerId: string): Promise<void> {
+    const openRide = await this.rideRepository.findOne({
+      where: {
+        passenger: { id: passengerId },
+        status: Not(In([...TERMINAL_RIDE_STATUSES])),
+      },
+      select: { id: true },
+    });
+
+    if (openRide !== null) {
+      throw this.openRideConflict();
+    }
+  }
+
+  /**
+   * The single wording for "you already have a ride open", shared by the upfront
+   * check and the index's race path so both describe the refusal the same way.
+   */
+  private openRideConflict(): ConflictException {
+    return new ConflictException(
+      'You already have a ride in progress. Complete or cancel it before requesting another.',
+    );
+  }
+
+  /**
+   * Turns the one-open-ride unique violation into the readable 409 above,
+   * rethrowing anything unrecognised untouched — the same shape the rating and
+   * payment services use for their own unique constraints.
+   */
+  private explainOpenRideConflict(error: unknown): unknown {
+    if (error instanceof QueryFailedError) {
+      const driverError = (
+        error as unknown as {
+          driverError?: { code?: string; constraint?: string };
+        }
+      ).driverError;
+
+      if (
+        driverError?.code === '23505' &&
+        driverError.constraint === ONE_OPEN_RIDE_CONSTRAINT
+      ) {
+        return this.openRideConflict();
+      }
+    }
+
+    return error;
   }
 
   /** The passenger's own rides, newest first (FR-P4.1, FR-P5.2). */

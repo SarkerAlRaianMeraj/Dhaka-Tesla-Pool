@@ -36,6 +36,14 @@ import { RideStatusHistory } from './ride-status-history.entity';
  */
 @Entity('ride_requests')
 @Index('idx_ride_requests_passenger_created', ['passenger', 'createdAt'])
+// One open ride per passenger (D40). The `where` is raw SQL against the column,
+// not the property: it must read exactly as the migration writes it. Mirroring
+// the migration here keeps the model honest if `synchronize` ever runs against a
+// throwaway database, where a missing index would silently drop the rule.
+@Index('uq_ride_requests_one_open_per_passenger', ['passenger'], {
+  unique: true,
+  where: `"status" NOT IN ('COMPLETED', 'CANCELLED')`,
+})
 export class Ride {
   @PrimaryGeneratedColumn('uuid')
   id: string;
