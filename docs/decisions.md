@@ -359,6 +359,29 @@ and the landing screen was a dead end with no way back to the driver's own profi
 - **Cost:** four routes now render `Sidebar`, and the passenger's `/rides` still uses
   the navbar, so the two shells coexist by route rather than by a shared layout.
 
+### D40 — A passenger holds one open request at a time, and the database is what makes that true
+
+PRD §5.2 gives a ride states from `REQUESTED` to `COMPLETED` or `CANCELLED`, but nothing stopped a passenger from opening several at once. "One at a time" is a product rule — a person is either waiting for a car or they are not — and it has to hold against a double submit and two open tabs, not only against a reasonable person clicking once.
+
+- **Chosen:** `RideService.createRequest` refuses when the caller already has a ride outside `TERMINAL_RIDE_STATUSES`, answering `409` with "You already have a ride in progress. Complete or cancel it before requesting another." A `TERMINAL_RIDE_STATUSES` list (`COMPLETED`, `CANCELLED`) in `ride-status.enum.ts` defines "open" as its complement, and the partial unique index `uq_ride_requests_one_open_per_passenger` — `UNIQUE (passenger_id) WHERE status NOT IN ('COMPLETED', 'CANCELLED')`, added by `1700000008000-AddSingleOpenRideGuard` — is the same rule at the table.
+- **Why the index, and not only the service check.** The check is a read followed by an insert, and those two are not one step: two requests arriving together both read "no open ride" and both proceed. The index serialises them — exactly one insert wins, the loser's `23505` is translated into the same `409`, and every other code path is bound by the table rather than by having remembered to call the service. It is the same argument the `AddTeslaPayBalanceGuard` migration makes (`1700000006002`): the check is where the message lives, the index is where the promise lives.
+- **Why terminal is its own list.** `CANCELLABLE_RIDE_STATUSES` and `CLAIMABLE_RIDE_STATUSES` answer different questions about the same lifecycle, so "open" is defined once, from the states that *end* a ride, rather than as a third list that could drift. A ride under way is open; a finished or withdrawn one is not.
+- **Why a partial unique index rather than a constraint.** A `UNIQUE` constraint cannot carry a `WHERE`, and this uniqueness is conditional on the ride being open, so the constraint form cannot express it.
+- **Why the migration fails loudly if it meets existing duplicates.** Silently cancelling a live trip to satisfy an index would be worse than a migration an operator can see fail. The seed and the demo reset satisfy the rule by construction, so only a hand-built database can trip it.
+- **Frontend.** The dashboard's `BookingPanel` disables the request button and states the reason when `PassengerHome`'s `activeRide` is present; the secondary form on `/rides/request` relies on the `409` and shows its message. The gate is a courtesy — the rule is enforced server-side either way.
+- **Cost:** `createRequest` now costs one extra read before it writes, and a database that predates the rule must be reset rather than migrated if it holds a passenger with two open rides.
+
+### D41 — TeslaPay is topped up from the app, in whole Taka, through the wallet the API already had
+
+Phase 6 built the simulated wallet and its `POST /wallet/top-up` route, but no screen called it, and the profile's wallet card said "Top-ups are on the dashboard" — copy describing a control that did not exist.
+
+- **Chosen:** one `TeslaPayTopUp` component (quick presets, an amount field, one "Add money" button) rendered on the dashboard and in the profile's wallet card; a `topUp(amountPoysha)` on the auth context that posts and then re-reads the session; and a `topUpSchema` that takes **whole Taka** and mirrors the API's Tk 100,000 ceiling.
+- **Why the component is shared.** Two call sites, one component: the dashboard panel and the profile card cannot drift into two ways of funding the same balance.
+- **Why the session is re-read instead of trusting the response.** The API answers with the new balance, but the balance is part of the signed-in user the whole app reads from the session. Re-reading `/auth/me` is what keeps the topbar, the profile card and the wallet screen from disagreeing about how much the passenger has.
+- **Why whole Taka.** The API takes an integer number of poysha, and `7.10 * 100` is not reliably `710` in binary floating point, so a decimal amount entered here would be a rounding bug waiting to be written. Whole Taka is a small, honest simplification of a simulated wallet, and the one place the browser touches the money (Taka → poysha) is a single integer multiply.
+- **Why a passenger only sees it.** `POST /wallet/top-up` is `@Roles(Passenger)`; a driver has no wallet to fund, so the control is not rendered for one rather than being rendered to answer `403`. The API already existed and was not rebuilt — this decision is about the screen, not the endpoint.
+- **Cost:** the balance is now editable from two places by design, and only whole-Taka amounts can be added from the UI.
+
 ## Trade-offs we are knowingly accepting
 
 1. **Denormalised pool capacity (D10):** occupancy can drift from the Tesla's current capacity if a capacity were ever editable. It is fixed at registration, so the drift cannot occur today; a trigger would remove the assumption if that ever changes.

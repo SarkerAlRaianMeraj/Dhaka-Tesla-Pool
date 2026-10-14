@@ -242,6 +242,27 @@ same figure the manifest shows. It is deliberately not labelled earnings: settle
 only ever debits the passenger, so the driver's wallet is never credited (see
 [`docs/decisions.md`](docs/decisions.md) D38 and D39).
 
+## One open request, and topping up TeslaPay
+
+A passenger may hold **one open ride request at a time**. The dashboard's request
+button is disabled while a ride is open and says why; once the ride is completed or
+cancelled, requesting again works as before. The rule is enforced on the server:
+`POST /rides` answers `409 You already have a ride in progress. Complete or cancel it
+before requesting another.` while a non-terminal ride exists, and a partial unique
+index (`uq_ride_requests_one_open_per_passenger`) makes it true even when two requests
+arrive together (see [`docs/decisions.md`](docs/decisions.md) D40).
+
+TeslaPay is a simulated wallet with no gateway behind it. A passenger can add money
+from the dashboard's **Add money** panel or the wallet card on `/profile`: pick a preset
+(Tk 500 / 1,000 / 2,000) or type an amount, and the balance the session reports rises by
+exactly that much. Amounts are whole Taka, and a driver is not offered the control
+because the route is passenger-only (see [`docs/decisions.md`](docs/decisions.md) D41).
+
+| On screen | Comes from |
+|---|---|
+| A blocked second request | `POST /rides` answering `409`, plus the dashboard's own `GET /rides` |
+| Adding money to TeslaPay | `POST /wallet/top-up`, then the session is re-read from `GET /auth/me` |
+
 ## Coding standards
 
 Every file written in this repository follows the course standards, which are the
