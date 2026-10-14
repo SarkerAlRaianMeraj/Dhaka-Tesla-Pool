@@ -729,11 +729,24 @@ const RideDetailPage = () => {
                       Using the ride's current label here would relabel an old
                       entry every time the status changed.
                     */}
-                    <span className="text-ink">
-                      {entry.statusLabel}{" "}
-                      <span className="text-ink/55">
-                        &middot; {formatTimestamp(entry.changedAt)}
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-ink">
+                        {entry.statusLabel}{" "}
+                        <span className="text-ink/55">
+                          &middot; {formatTimestamp(entry.changedAt)}
+                        </span>
                       </span>
+                      {/*
+                        A driver handing the trip back lands the ride in
+                        `REQUESTED`, the same state a fresh request occupies, so
+                        the transition alone would not tell the passenger why.
+                        The API supplies the sentence and it is rendered verbatim.
+                      */}
+                      {entry.reason ? (
+                        <span className="text-xs text-ink/70">
+                          {entry.reason}
+                        </span>
+                      ) : null}
                     </span>
                   </li>
                 ))}

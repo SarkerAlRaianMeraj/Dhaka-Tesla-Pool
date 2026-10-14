@@ -82,6 +82,8 @@ export type RideStatusHistoryEntry = {
   fromStatus: RideStatus | null;
   toStatus: RideStatus;
   statusLabel: string;
+  /** The server's own sentence, when the state name alone does not explain it (E4). */
+  reason: string | null;
   changedAt: string;
 };
 
