@@ -205,6 +205,7 @@ const PassengerHome = ({ user }: { user: SessionUser }) => {
           <BookingPanel
             booking={booking}
             onRequest={() => void handleRequest()}
+            hasActiveRide={activeRide !== undefined}
           />
           <RideStatusPanel ride={activeRide} />
           <LastRideStrip ride={lastRide} />

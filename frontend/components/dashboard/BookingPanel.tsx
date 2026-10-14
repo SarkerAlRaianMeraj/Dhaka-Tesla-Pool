@@ -8,6 +8,7 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
+import Link from "next/link";
 import { formatDistance, formatPoysha } from "@/lib/format";
 import type { useRideBooking } from "@/lib/use-ride-booking";
 import type { Zone } from "@/lib/types";
@@ -21,6 +22,12 @@ type BookingPanelProps = {
    * so that "request a ride" and any other future trigger share one path.
    */
   onRequest: () => void;
+  /**
+   * True while the passenger already holds an open ride (D40). The API refuses a
+   * second request outright, so the button is disabled and the reason is stated
+   * here rather than letting the click travel to the server to fail.
+   */
+  hasActiveRide: boolean;
 };
 
 /**
@@ -34,7 +41,11 @@ type BookingPanelProps = {
  * per journey rather than per seat - the panel says so rather than letting the
  * number look stale.
  */
-export const BookingPanel = ({ booking, onRequest }: BookingPanelProps) => {
+export const BookingPanel = ({
+  booking,
+  onRequest,
+  hasActiveRide,
+}: BookingPanelProps) => {
   const {
     zones,
     zonesError,
@@ -235,16 +246,35 @@ export const BookingPanel = ({ booking, onRequest }: BookingPanelProps) => {
         </p>
       ) : null}
 
+      {hasActiveRide ? (
+        <p className="mt-4 text-[12px] text-forest/60">
+          You already have a ride in progress. Complete or cancel it before
+          requesting another — see{" "}
+          <Link
+            href="/rides"
+            className="font-semibold text-forest underline decoration-mint decoration-2 underline-offset-4"
+          >
+            your rides
+          </Link>
+          .
+        </p>
+      ) : null}
+
       <button
         type="button"
         onClick={onRequest}
-        disabled={pending || !canQuote}
+        disabled={pending || !canQuote || hasActiveRide}
         className="mt-[23px] flex min-h-[50px] w-full items-center justify-center gap-[9px] rounded-[16px] bg-mint text-sm font-bold text-ink shadow-[0_12px_25px_color-mix(in_oklab,var(--color-mint)_30%,transparent)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_28px_color-mix(in_oklab,var(--color-mint)_38%,transparent)] active:scale-[.98] disabled:translate-y-0 disabled:opacity-60"
       >
         {pending ? (
           <>
             <span className="size-4 animate-spin-slow rounded-full border-2 border-forest/22 border-t-forest" />
             Requesting your ride
+          </>
+        ) : hasActiveRide ? (
+          <>
+            <CarFront size={19} />
+            Ride already in progress
           </>
         ) : (
           <>
