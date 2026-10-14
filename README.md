@@ -234,6 +234,7 @@ navigation on those routes.
 | Open requests you can serve | `GET /tesla/requests` |
 | Your completed trips | `GET /tesla/trips` — newest first |
 | Your rating average | `GET /tesla/rating` |
+| Dropping a passenger before the trip starts | `POST /tesla/pool/members/:membershipId/cancel` |
 
 Mobile number and address are optional and profile-only: sign-up still collects only
 name, email, password and role, and a blank field clears the value (it is sent as
@@ -241,6 +242,16 @@ name, email, password and role, and a blank field clears the value (it is sent a
 same figure the manifest shows. It is deliberately not labelled earnings: settlement
 only ever debits the passenger, so the driver's wallet is never credited (see
 [`docs/decisions.md`](docs/decisions.md) D38 and D39).
+
+A driver who cannot take a passenger they accepted can drop just that seat from the
+manifest — a two-step **Cancel** on the passenger's own row. Their ride returns to the
+pool for another Tesla to pick up, the seat returns with it, and the ride is matchable
+again; everyone else on the trip still travels. Dropping the last passenger closes the
+pool, and once the trip has started the control is not offered because the server
+refuses it. This is PRD §5.2 **E4**: the ride comes back as `REQUESTED` rather than
+`CANCELLED`, so it can be re-matched rather than ended, and the passenger's status
+timeline carries the server's own sentence explaining why (see
+[`docs/decisions.md`](docs/decisions.md) D42).
 
 ## One open request, and topping up TeslaPay
 
