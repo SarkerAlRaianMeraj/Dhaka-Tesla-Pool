@@ -6,7 +6,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import {
+  DRIVER_CANCELLED_REASON,
   isClaimableRideStatus,
+  isDriverCancellableRideStatus,
   RIDE_STATUS_LABELS,
   RideStatus,
 } from '../common/enums/ride-status.enum';
@@ -101,6 +103,16 @@ export class PoolService {
   /** A lifecycle step with nobody aboard has nothing to advance. */
   static readonly NO_PASSENGERS =
     'You have no passengers aboard, so there is no trip to advance.';
+
+  /**
+   * A membership id that is not a seat on the caller's own open pool (E4).
+   *
+   * One sentence for two situations — never aboard, or already released — because
+   * they mean the same thing to the driver, and neither should be confirmed to
+   * exist (NFR-1).
+   */
+  static readonly MEMBERSHIP_NOT_ABOARD =
+    'That passenger is not aboard your trip.';
 
   /** PRD §5.3: `arrive` is the driver's decision to stop taking passengers. */
   static readonly TRIP_UNDER_WAY =
@@ -382,6 +394,142 @@ export class PoolService {
     // Re-read after commit so the manifest reflects what was stored, including
     // the final fares and the pool status.
     return this.buildManifest(pool.id);
+  }
+
+  /**
+   * Drops one passenger's seat and returns their ride to the pool (PRD §5.2 E4).
+   *
+   * E4 is written as "cancels / no-shows before arrival", and a no-show is one
+   * passenger, not a carload: the driver reaches the pickup, one rider is not
+   * there, and the trip should still happen for everyone else. So the unit of
+   * release is the seat, and this method is the whole of E4's driver side.
+   *
+   * ## Why the ride goes to `REQUESTED`, not `CANCELLED`
+   *
+   * `CANCELLED` is the *passenger's* ending. Using it would say the passenger
+   * withdrew, would drop the request out of the matcher, and would be read by the
+   * one-open-request rule (D40) as though nothing were open. E4's words are
+   * "`REQUESTED`-equivalent visibility for re-matching", so the ride goes back to
+   * the state a brand-new request occupies, and the caller re-runs the matcher from
+   * there.
+   *
+   * ## Why the trip survives, and what ends it
+   *
+   * The riders who remain still share the one pickup zone and the one arrival the
+   * pool promises (PRD §6.1), so dropping a seat leaves a smaller but entirely
+   * coherent pool. Only when the *last* seat is released is there no trip left, and
+   * then the pool closes — the state the trip-wide release produced, reached one
+   * passenger at a time.
+   *
+   * ## Order and locking
+   *
+   * The pool row is locked first (D13), before the membership is even read, so the
+   * ride validated and the seats counted are the ones this transaction holds. The
+   * lookup is scoped to that pool, and that scope is also the authorisation: a
+   * membership belonging to another driver's pool is simply not found (NFR-1 — the
+   * driver learns nothing about it, not even that it exists). The ride is a
+   * compare-and-set (D25) whose failure names the state it actually found, and the
+   * seat goes back through `releaseSeat` only after that write has succeeded — the
+   * same order `RideService.cancel` uses, so there is still exactly one place a seat
+   * goes back.
+   */
+  async cancelMember(
+    teslaId: string,
+    membershipId: string,
+  ): Promise<MyPoolView> {
+    const pool = await this.requireOpenPoolForTesla(teslaId);
+
+    await this.dataSource.transaction(async (manager) => {
+      await this.lockPoolRow(manager, pool.id);
+
+      // `rideRequest` and `pool` are both loaded: the first is what is validated
+      // and transitioned, the second is what `releaseSeat` decrements.
+      const membership = await manager.getRepository(PoolMembership).findOne({
+        where: { id: membershipId, pool: { id: pool.id } },
+        relations: { rideRequest: true, pool: true },
+      });
+
+      if (membership === null) {
+        // Never aboard, or released by a join or a passenger cancel that
+        // committed before this transaction took the lock. Both are "that seat is
+        // not yours to hand back", and neither is confirmed to exist.
+        throw new NotFoundException(PoolService.MEMBERSHIP_NOT_ABOARD);
+      }
+
+      if (!isDriverCancellableRideStatus(membership.rideRequest.status)) {
+        throw PoolService.releaseConflict(membership.rideRequest.status);
+      }
+
+      await this.releaseMember(manager, membership);
+
+      const remaining = await manager.getRepository(PoolMembership).count({
+        where: { pool: { id: pool.id } },
+      });
+
+      if (remaining === 0) {
+        await manager
+          .getRepository(Pool)
+          .update({ id: pool.id }, { status: PoolStatus.CANCELLED });
+      }
+    });
+
+    // Read after commit: with riders left this is the manifest minus that
+    // passenger, and with none left it is the explicit empty state (D28).
+    return this.getManifest(teslaId);
+  }
+
+  /**
+   * Hands one seat back and records why (E4).
+   *
+   * The one place a *driver* gives a seat back, so `occupied_seats`, the ride's
+   * status and the history entry cannot be moved apart from one another. The caller
+   * must already hold the pool lock (D13) and must already have found the ride
+   * inside the driver's window.
+   */
+  private async releaseMember(
+    manager: EntityManager,
+    membership: PoolMembership,
+  ): Promise<void> {
+    const ride = membership.rideRequest;
+
+    const { affected } = await manager
+      .getRepository(Ride)
+      .update(
+        { id: ride.id, status: ride.status },
+        { status: RideStatus.REQUESTED },
+      );
+
+    if (affected !== 1) {
+      // Unreachable under the pool lock, held as an invariant so a future caller
+      // that skips the lock cannot silently leave a rider behind.
+      const current = await manager
+        .getRepository(Ride)
+        .findOne({ where: { id: ride.id } });
+      throw PoolService.releaseConflict(current?.status ?? ride.status);
+    }
+
+    await this.releaseSeat(manager, membership, ride.seatsRequested);
+
+    await manager.getRepository(RideStatusHistory).save(
+      manager.getRepository(RideStatusHistory).create({
+        ride: { id: ride.id } as Ride,
+        fromStatus: ride.status,
+        toStatus: RideStatus.REQUESTED,
+        reason: DRIVER_CANCELLED_REASON,
+      }),
+    );
+  }
+
+  /**
+   * The wording for a seat the driver may no longer hand back (E4).
+   *
+   * Only `STARTED` is reachable here: a completed trip's pool is already closed,
+   * so `requireOpenPoolForTesla` refuses it before the membership is read.
+   */
+  private static releaseConflict(status: RideStatus): ConflictException {
+    return new ConflictException(
+      `This trip is ${RIDE_STATUS_LABELS[status]} and nobody can be dropped, because the passengers are already being carried.`,
+    );
   }
 
   /**

@@ -56,6 +56,45 @@ export const isClaimableRideStatus = (status: RideStatus): boolean =>
   CLAIMABLE_RIDE_STATUSES.includes(status);
 
 /**
+ * The states a driver may hand their whole trip back from (PRD §5.2 E4).
+ *
+ * The driver's window is narrower than the passenger's: a driver can only release
+ * a trip they are genuinely holding, so `REQUESTED` and `MATCHED` — states that
+ * mean *no driver yet* — are not theirs to cancel (a claimable ride is simply not
+ * accepted, not cancelled).
+ *
+ * `DRIVER_ARRIVED` is deliberately included. E4 is written as "cancels / no-shows
+ * before arrival", and a no-show is exactly a driver standing at the pickup after
+ * having marked arrived, with the passenger never appearing. Excluding it would
+ * leave that driver with no way to release the seat and no way to go offline
+ * (`hasAssignedPassengers` reads open pools). `STARTED` is excluded for the same
+ * reason the passenger's list excludes it: the rider is aboard, and handing the
+ * trip back would strand them mid-journey.
+ *
+ * Its own list rather than a slice of `CANCELLABLE`, for the reason stated there:
+ * "may I withdraw my request?" and "may I hand back the trip I took?" are
+ * different questions, and a state added later could change one and not the
+ * other.
+ */
+export const DRIVER_CANCELLABLE_RIDE_STATUSES: readonly RideStatus[] = [
+  RideStatus.ACCEPTED,
+  RideStatus.DRIVER_ARRIVED,
+];
+
+export const isDriverCancellableRideStatus = (status: RideStatus): boolean =>
+  DRIVER_CANCELLABLE_RIDE_STATUSES.includes(status);
+
+/**
+ * What the passenger is told when their driver hands the trip back (PRD E4).
+ *
+ * One string, written by the server into the status history and rendered verbatim
+ * by the passenger's tracker — the same discipline as `statusLabel`, so the two
+ * screens cannot describe the same event in two different ways.
+ */
+export const DRIVER_CANCELLED_REASON =
+  'Your driver cancelled. The ride is back in the pool, and we are finding another Tesla.';
+
+/**
  * The states that end a ride's life (PRD §5.2).
  *
  * `COMPLETED` and `CANCELLED` are equally final: a passenger whose trip finished

@@ -479,6 +479,7 @@ export class RideService {
         fromStatus: entry.fromStatus,
         toStatus: entry.toStatus,
         statusLabel: RIDE_STATUS_LABELS[entry.toStatus],
+        reason: entry.reason,
         changedAt: entry.changedAt,
       })),
       createdAt: ride.createdAt,

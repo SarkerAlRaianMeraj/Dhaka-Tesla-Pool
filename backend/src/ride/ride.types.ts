@@ -39,6 +39,13 @@ export type RideStatusHistoryView = {
   fromStatus: RideStatus | null;
   toStatus: RideStatus;
   statusLabel: string;
+  /**
+   * The server's own sentence for a change the state name cannot explain (E4).
+   *
+   * Supplied as finished copy rather than a code, so the screen renders what the
+   * server recorded instead of mapping an event back into words of its own.
+   */
+  reason: string | null;
   changedAt: Date;
 };
 

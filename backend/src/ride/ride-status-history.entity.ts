@@ -42,6 +42,18 @@ export class RideStatusHistory {
   @Column({ type: 'varchar', length: 20, name: 'to_status' })
   toStatus: RideStatus;
 
+  /**
+   * Why the change happened, when the transition alone does not say (E4).
+   *
+   * `NULL` for every ordinary transition — a ride moving `ACCEPTED -> STARTED`
+   * needs no annotation. It carries a sentence only where two different causes
+   * land in the same state, which today is a driver handing a trip back: the ride
+   * returns to `REQUESTED`, exactly where an untouched request sits, and the
+   * reason is the only thing distinguishing the two.
+   */
+  @Column({ type: 'varchar', length: 255, name: 'reason', nullable: true })
+  reason: string | null;
+
   @CreateDateColumn({ type: 'timestamptz', name: 'changed_at' })
   changedAt: Date;
 }

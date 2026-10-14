@@ -206,4 +206,21 @@ export class TeslaController {
   ): Promise<PoolManifestView> {
     return this.teslaService.complete(driver.id);
   }
+
+  /**
+   * Drops one passenger from the driver's trip (PRD §5.2 E4).
+   *
+   * Their ride returns to `REQUESTED` with the seats, and the trip carries on with
+   * whoever is left; releasing the last passenger closes the pool. Either way the
+   * response is the manifest as it now stands — `pool: null` once that was the last
+   * rider, because the driver holds no pool a moment later.
+   */
+  @Post('pool/members/:membershipId/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancelMember(
+    @CurrentUser() driver: AuthenticatedUser,
+    @Param('membershipId', new ParseUUIDPipe()) membershipId: string,
+  ): Promise<MyPoolView> {
+    return this.teslaService.cancelMember(driver.id, membershipId);
+  }
 }

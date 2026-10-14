@@ -223,6 +223,34 @@ export class TeslaService {
   }
 
   /**
+   * Drops one passenger's seat and returns their ride to the pool (PRD §5.2 E4).
+   *
+   * One seat, not the trip: E4's no-show is a single rider who never appeared,
+   * while the rest should still be carried. Releasing the *last* seat is what ends
+   * the trip, and `PoolService` closes the pool when that happens.
+   *
+   * The release changes the candidate set in both directions — the freed seat can
+   * promote a waiting request, and the released ride is itself matchable again — so
+   * the matcher re-runs once the change has committed, exactly as it does after an
+   * accept.
+   *
+   * Returns the driver's manifest, so the row they released disappears from the
+   * same render that reported success rather than from a second read.
+   */
+  async cancelMember(
+    driverId: string,
+    membershipId: string,
+  ): Promise<MyPoolView> {
+    const tesla = await this.requireByDriver(driverId);
+    const manifest = await this.poolService.cancelMember(
+      tesla.id,
+      membershipId,
+    );
+    await this.matchingService.reconcile();
+    return manifest;
+  }
+
+  /**
    * The driver's own rating average, for the profile on the `/tesla` page
    * (US-T1: "shown on the driver's profile").
    *
