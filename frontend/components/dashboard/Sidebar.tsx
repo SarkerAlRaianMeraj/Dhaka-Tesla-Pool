@@ -47,7 +47,7 @@ export const Sidebar = () => {
       .join("") ?? "";
 
   return (
-    <aside className="sticky top-6 h-[calc(100vh-3rem)] w-[88px] shrink-0 flex-col items-center rounded-[28px] border border-ink/7 bg-white/92 py-[26px] shadow-[0_18px_50px_color-mix(in_oklab,var(--color-ink)_6%,transparent)] max-[700px]:hidden">
+    <aside className="sticky top-6 h-[calc(100vh-3rem)] w-[88px] shrink-0 flex flex-col items-center rounded-[28px] border border-ink/7 bg-white/92 py-[26px] shadow-[0_18px_50px_color-mix(in_oklab,var(--color-ink)_6%,transparent)] max-[700px]:hidden">
       <Link
         href="/dashboard"
         aria-label="Dhaka Tesla Pool home"
