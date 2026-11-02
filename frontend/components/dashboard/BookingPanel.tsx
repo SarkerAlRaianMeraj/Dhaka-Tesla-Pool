@@ -233,11 +233,16 @@ export const BookingPanel = ({
       </div>
 
       {currentQuote ? (
-        <p className="mt-3 text-[11px] text-forest/50">
-          {formatDistance(currentQuote.distanceKm)} km. One price for the journey,
-          not per seat - a 20% sharing discount applies to the distance charge once
-          your trip starts with other passengers.
-        </p>
+        <>
+          <p className="mt-3 text-[11px] text-forest/50">
+            {formatDistance(currentQuote.distanceKm)} km • {currentQuote.seatsRequested} seat{currentQuote.seatsRequested === 1 ? "" : "s"}  
+            One price for the journey - a 20% sharing discount applies to the
+            distance charge once your trip starts with other passengers.
+          </p>
+          <p className="mt-1 text-[10px] text-forest/40">
+            ৳{Math.floor(currentQuote.fareEstimatePoysha / currentQuote.seatsRequested / 100)} per seat × {currentQuote.seatsRequested} seat{currentQuote.seatsRequested === 1 ? "" : "s"}
+          </p>
+        </>
       ) : null}
 
       {error ? (

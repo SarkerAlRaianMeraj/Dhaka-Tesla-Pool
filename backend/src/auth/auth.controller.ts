@@ -64,7 +64,12 @@ export class AuthController {
   // already expired, otherwise a stale cookie would be stuck in the browser.
   @HttpCode(HttpStatus.OK)
   logout(@Res({ passthrough: true }) response: Response): { message: string } {
-    response.clearCookie(ACCESS_TOKEN_COOKIE, { path: '/' });
+    response.clearCookie(ACCESS_TOKEN_COOKIE, {
+      httpOnly: true,
+      sameSite: this.authService.isSecureCookie() ? 'strict' : 'lax',
+      secure: this.authService.isSecureCookie(),
+      path: '/',
+    });
     return { message: 'Signed out.' };
   }
 
@@ -120,7 +125,7 @@ export class AuthController {
   private setAuthCookie(response: Response, token: string): void {
     response.cookie(ACCESS_TOKEN_COOKIE, token, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: this.authService.isSecureCookie() ? 'strict' : 'lax',
       secure: this.authService.isSecureCookie(),
       maxAge: this.authService.getTokenLifetimeSeconds() * 1000,
       path: '/',

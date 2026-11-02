@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../common/auth/authenticated-user';
@@ -69,8 +70,31 @@ export class RideController {
   }
 
   @Get()
-  listMine(@CurrentUser() passenger: AuthenticatedUser): Promise<RideView[]> {
-    return this.rideService.listMine(passenger.id);
+  listMine(
+    @CurrentUser() passenger: AuthenticatedUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ): Promise<
+    | RideView[]
+    | {
+        items: RideView[];
+        total: number;
+        page: number;
+        limit: number;
+      }
+  > {
+    const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : undefined;
+    const limitNum = limit
+      ? Math.min(50, Math.max(1, parseInt(limit, 10) || 20))
+      : undefined;
+    if (pageNum === undefined && limitNum === undefined) {
+      return this.rideService.listMine(passenger.id);
+    }
+    return this.rideService.listMinePaginated(
+      passenger.id,
+      pageNum ?? 1,
+      limitNum ?? 20,
+    );
   }
 
   /**

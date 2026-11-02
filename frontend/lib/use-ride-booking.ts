@@ -64,7 +64,7 @@ export const useRideBooking = (onUnauthorized: () => void) => {
 
   const canQuote = pickupZoneCode !== "" && destinationZoneCode !== "";
   const selectionKey = canQuote
-    ? `${pickupZoneCode}|${destinationZoneCode}`
+    ? `${pickupZoneCode}|${destinationZoneCode}|${seatsRequested}`
     : null;
   const currentQuote = quote?.key === selectionKey ? quote.data : null;
   const currentQuoteError =
@@ -106,6 +106,7 @@ export const useRideBooking = (onUnauthorized: () => void) => {
         const response = await apiClient.post<RideQuote>("/rides/quote", {
           pickupZoneCode,
           destinationZoneCode,
+          seatsRequested,
         });
         if (cancelled) return;
         setQuote({ key: selectionKey, data: response.data });

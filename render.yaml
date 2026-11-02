@@ -1,0 +1,59 @@
+# Render Blueprint - Deploy with: render blueprint apply
+# Or use render.com dashboard to create services from this config
+# Requires: render CLI (npm i -g @render/cli)
+
+services:
+  # PostgreSQL Database
+  - type: pserv
+    name: dhaka-tesla-pool-db
+    plan: free
+    region: oregon  # or closest to you
+    postgresMajorVersion: 16
+    databaseName: dhaka_tesla_pool
+    user: postgres
+
+  # Backend API (Docker)
+  - type: web
+    name: dhaka-tesla-pool-api
+    plan: free
+    region: oregon
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    buildCommand: npm run build --prefix backend
+    startCommand: npm run start:prod --prefix backend
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: JWT_SECRET
+        sync: false  # Set manually in dashboard
+      - key: CORS_ORIGIN
+        value: https://dhaka-tesla-pool.vercel.app,http://localhost:3001
+      - key: SEED_DEMO_SCENARIO
+        value: "false"
+      - key: RATE_LIMIT_TTL_MS
+        value: "60000"
+      - key: RATE_LIMIT_MAX
+        value: "120"
+    # DATABASE_URL is auto-injected from the postgres service above
+    # No need to set explicitly
+
+  # Migration runner (one-time)
+  - type: worker
+    name: dhaka-tesla-pool-migrate
+    plan: free
+    region: oregon
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    buildCommand: npm run build --prefix backend
+    startCommand: npm run migration:run --prefix backend
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        sync: false
+    # Runs once, exits. Use render dashboard to trigger manually.

@@ -342,7 +342,7 @@ export class PoolService {
         // Computed before the write so the ride and its membership are priced in
         // one statement each, from the same figure.
         const fare = finalize
-          ? estimateFare(Number(ride.distanceKm), pooled)
+          ? estimateFare(Number(ride.distanceKm), pooled, ride.seatsRequested)
           : null;
 
         const { affected } = await manager.getRepository(Ride).update(

@@ -42,9 +42,20 @@ export const configurationFactory = (): AppConfiguration =>
         username: config.get<string>('database.username'),
         password: config.get<string>('database.password'),
         database: config.get<string>('database.database'),
-        ssl: config.get<boolean>('database.ssl')
-          ? { rejectUnauthorized: false }
-          : false,
+        ssl: (() => {
+          const sslEnabled = config.get<boolean>('database.ssl');
+          if (!sslEnabled) {
+            return false;
+          }
+          const rejectUnauthorized = config.get<boolean>('database.sslRejectUnauthorized');
+          const reject = rejectUnauthorized === undefined ? false : rejectUnauthorized;
+          if (config.get<string>('app.env') === 'production' && reject === false) {
+            console.warn(
+              '[Database] SSL is enabled but certificate validation is disabled (rejectUnauthorized=false). This is insecure in production.',
+            );
+          }
+          return { rejectUnauthorized: reject };
+        })(),
         autoLoadEntities: true,
         // Schema only ever changes through a reviewed migration; `synchronize`
         // would happily rewrite tables and is the classic way to lose data.

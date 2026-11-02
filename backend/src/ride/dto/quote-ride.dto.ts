@@ -14,6 +14,8 @@ import { IsString, Matches, MaxLength } from 'class-validator';
  * seeded codes exactly, which is the point: `gulshan_1` has an underscore in it,
  * and a stricter pattern would reject a zone the product ships with.
  */
+import { IsInt, Max, Min } from 'class-validator';
+
 export class QuoteRideDto {
   @IsString({ message: 'pickupZoneCode must be a zone code' })
   @MaxLength(40)
@@ -28,4 +30,9 @@ export class QuoteRideDto {
     message: 'destinationZoneCode must be a lowercase zone code',
   })
   destinationZoneCode: string;
+
+  @IsInt({ message: 'seatsRequested must be a whole number' })
+  @Min(1, { message: 'seatsRequested must be at least 1' })
+  @Max(3, { message: 'seatsRequested cannot exceed 3' })
+  seatsRequested: number;
 }

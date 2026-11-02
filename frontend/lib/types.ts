@@ -73,6 +73,7 @@ export type RideQuote = {
   distanceChargePoysha: number;
   poolDiscountPoysha: number;
   fareEstimatePoysha: number;
+  seatsRequested: number;
   /** Always false in Phase 2: no Tesla exists yet when a request is priced. */
   pooled: boolean;
 };

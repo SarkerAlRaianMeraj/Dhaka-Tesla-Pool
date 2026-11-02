@@ -109,22 +109,29 @@ export class PaymentService {
       throw new ConflictException('This ride has no final fare to settle');
     }
 
+    if (amountPoysha < 0) {
+      throw new BadRequestException('Invalid fare amount');
+    }
+
     let payment: Payment;
     try {
-      payment = await this.dataSource.transaction(async (manager) => {
-        if (method === PaymentMethod.TESLAPAY) {
-          await this.debitTeslaPay(manager, passengerId, amountPoysha);
-        }
+      payment = await this.dataSource.transaction(
+        'SERIALIZABLE',
+        async (manager) => {
+          if (method === PaymentMethod.TESLAPAY) {
+            await this.debitTeslaPay(manager, passengerId, amountPoysha);
+          }
 
-        return manager.getRepository(Payment).save(
-          manager.getRepository(Payment).create({
-            method,
-            amountPoysha,
-            ride: { id: ride.id } as Payment['ride'],
-            payer: { id: passengerId } as Payment['payer'],
-          }),
-        );
-      });
+          return manager.getRepository(Payment).save(
+            manager.getRepository(Payment).create({
+              method,
+              amountPoysha,
+              ride: { id: ride.id } as Payment['ride'],
+              payer: { id: passengerId } as Payment['payer'],
+            }),
+          );
+        },
+      );
     } catch (error) {
       // The double-settle race is caught here rather than returned as a 500. The
       // transaction is already rolled back, so the debit (if any) has not stood.
@@ -226,6 +233,10 @@ export class PaymentService {
     passengerId: string,
     amountPoysha: number,
   ): Promise<void> {
+    if (amountPoysha <= 0) {
+      throw new BadRequestException('Invalid payment amount');
+    }
+
     const user = await manager.getRepository(User).findOne({
       where: { id: passengerId },
       lock: { mode: 'pessimistic_write' },
@@ -259,6 +270,10 @@ export class PaymentService {
       throw new ConflictException(
         'Your TeslaPay balance changed while settling. Try again.',
       );
+    }
+
+    if (balance - amountPoysha < 0) {
+      throw new ConflictException('Insufficient balance');
     }
   }
 

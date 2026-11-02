@@ -4,7 +4,7 @@
  * ```
  * distanceKm     = |x1 - x2| + |y1 - y2|      Manhattan distance on the zone grid
  * distanceCharge = 1500 poysha x distanceKm
- * passengerFare  = 30000 + distanceCharge - poolDiscount
+ * passengerFare  = 6000 + distanceCharge - poolDiscount
  * poolDiscount   = 20% of distanceCharge when the Tesla carries >= 2 passengers
  * ```
  *
@@ -36,8 +36,8 @@
  * hand. Recorded as D23.
  */
 
-/** 1 Taka = 100 poysha. The whole fare is 300 Taka before any distance. */
-export const BASE_FARE_POYSHA = 30_000;
+/** 1 Taka = 100 poysha. The whole fare is 60 Taka before any distance. */
+export const BASE_FARE_POYSHA = 6_000;
 
 /** 15 Taka per kilometre, in poysha. */
 export const DISTANCE_CHARGE_PER_KM_POYSHA = 1_500;
@@ -64,6 +64,7 @@ export type FareBreakdown = {
   distanceChargePoysha: number;
   poolDiscountPoysha: number;
   totalPoysha: number;
+  seatsRequested: number;
 };
 
 /**
@@ -111,15 +112,18 @@ export const poolDiscountPoysha = (
 export const estimateFare = (
   distanceKm: number,
   pooled = false,
+  seatsRequested = 1,
 ): FareBreakdown => {
   const charge = distanceChargePoysha(distanceKm);
   const discount = poolDiscountPoysha(charge, pooled);
+  const perSeat = BASE_FARE_POYSHA + charge - discount;
 
   return {
     distanceKm,
     baseFarePoysha: BASE_FARE_POYSHA,
     distanceChargePoysha: charge,
     poolDiscountPoysha: discount,
-    totalPoysha: BASE_FARE_POYSHA + charge - discount,
+    totalPoysha: perSeat * seatsRequested,
+    seatsRequested,
   };
 };

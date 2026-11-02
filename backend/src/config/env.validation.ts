@@ -84,6 +84,10 @@ export class EnvironmentVariables {
   @IsBoolean()
   DATABASE_SSL: boolean = false;
 
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  DATABASE_SSL_REJECT_UNAUTHORIZED: boolean = true;
+
   // `@IsNotEmpty` only rejects an empty string, so it cannot catch this default
   // being used in production. That rule needs NODE_ENV too, so it lives in
   // validateRelationalRules below rather than on this property.

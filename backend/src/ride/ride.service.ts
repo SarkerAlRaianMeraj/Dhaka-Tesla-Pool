@@ -84,7 +84,7 @@ export class RideService {
    */
   async quote(quoteRideDto: QuoteRideDto): Promise<QuoteView> {
     const { distanceKm } = await this.resolveJourney(quoteRideDto);
-    const fare = estimateFare(distanceKm);
+    const fare = estimateFare(distanceKm, false, quoteRideDto.seatsRequested);
 
     return {
       distanceKm,
@@ -92,6 +92,7 @@ export class RideService {
       distanceChargePoysha: fare.distanceChargePoysha,
       poolDiscountPoysha: fare.poolDiscountPoysha,
       fareEstimatePoysha: fare.totalPoysha,
+      seatsRequested: fare.seatsRequested,
       // Always false: occupancy is unknown before a Tesla exists, so the estimate
       // shown here is the solo fare. See `fare.ts`.
       pooled: false,
@@ -127,7 +128,7 @@ export class RideService {
     const { pickup, destination, distanceKm } =
       await this.resolveJourney(createRideRequestDto);
 
-    const fare = estimateFare(distanceKm);
+    const fare = estimateFare(distanceKm, false, createRideRequestDto.seatsRequested);
 
     let saved: Ride;
     try {
@@ -225,6 +226,30 @@ export class RideService {
     });
 
     return this.toViews(rides);
+  }
+
+  async listMinePaginated(
+    passengerId: string,
+    page = 1,
+    limit = 20,
+  ): Promise<{
+    items: RideView[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(50, Math.max(1, limit));
+    const [rides, total] = await this.rideRepository.findAndCount({
+      where: { passenger: { id: passengerId } },
+      relations: READ_RELATIONS,
+      order: { createdAt: 'DESC' },
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
+    });
+
+    const items = await this.toViews(rides);
+    return { items, total, page: safePage, limit: safeLimit };
   }
 
   /**
@@ -468,7 +493,7 @@ export class RideService {
       poolDiscountPoysha:
         ride.fareFinalPoysha === null
           ? 0
-          : BASE_FARE_POYSHA + charge - ride.fareFinalPoysha,
+          : ride.seatsRequested * (BASE_FARE_POYSHA + charge) - ride.fareFinalPoysha,
       payment,
       rating,
       status: ride.status,

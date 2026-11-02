@@ -30,6 +30,7 @@ export type QuoteView = {
   distanceChargePoysha: number;
   poolDiscountPoysha: number;
   fareEstimatePoysha: number;
+  seatsRequested: number;
   pooled: boolean;
 };
 

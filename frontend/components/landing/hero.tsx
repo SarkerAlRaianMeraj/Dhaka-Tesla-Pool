@@ -4,8 +4,8 @@
  * fade-up. All booking actions open the disclaimer dialog.
  */
 import { ArrowUpRight } from "lucide-react";
-import Image from "next/image";
 import { SessionCta } from "./session-cta";
+import { HeroSlideshow } from "./hero-slideshow";
 
 export function Hero() {
   return (
@@ -44,15 +44,7 @@ export function Hero() {
         </div>
 
         <div className="arrival">
-          <Image
-            src="/tesla-rickshaw.jpg"
-            alt="Illustrated white electric three-wheeler on a leafy Gulshan avenue at golden hour"
-            width={1024}
-            height={1280}
-            priority
-            sizes="(max-width: 1023px) 100vw, 560px"
-            className="hero-photo"
-          />
+          <HeroSlideshow />
         </div>
       </div>
     </section>
