@@ -289,17 +289,20 @@ Distance is measured on a published zone grid in whole kilometres (each zone has
 ```
 distanceKm      = |x₁ − x₂| + |y₁ − y₂|          (Manhattan distance on the zone grid)
 distanceCharge  = 1500 poysha × distanceKm        (৳15.00 per km, rounded to whole poysha)
-passengerFare   = 30000 + distanceCharge − poolDiscount
+seatFare        = 6000 + distanceCharge − poolDiscount     (৳60.00 base)
+passengerFare   = seatFare × seatsRequested
 poolDiscount    = 20% of distanceCharge when the Tesla carries ≥ 2 passengers, otherwise 0
 ```
 
-Worked fares for the Bullet scenario (verifiable with a calculator):
+The base was ৳300 until it was lowered to ৳60, and a multi-seat request now pays per seat (D44).
+
+Worked fares for the Bullet scenario, one seat each (verifiable with a calculator):
 
 | Passenger | Trip | Distance | base + distance | Discount | **Final fare** |
 |---|---|---|---|---|---|
-| Nusrat | Banani → Mohakhali | 3.8 km | ৳357.00 | −৳11.40 | **৳345.60** = 34560 poysha |
-| Rafiq | Banani → Gulshan 1 | 2.0 km | ৳330.00 | −৳6.00 | **৳324.00** = 32400 poysha |
-| Shirin | Banani → Dhanmondi | 5.3 km | ৳379.50 | −৳15.90 | **৳363.60** = 36360 poysha |
+| Nusrat | Banani → Mohakhali | 3.8 km | ৳117.00 | −৳11.40 | **৳105.60** = 10560 poysha |
+| Rafiq | Banani → Gulshan 1 | 2.0 km | ৳90.00 | −৳6.00 | **৳84.00** = 8400 poysha |
+| Shirin | Banani → Dhanmondi | 5.3 km | ৳139.50 | −৳15.90 | **৳123.60** = 12360 poysha |
 
 **When the fare is decided (important).** A request is estimated at creation (US-P3), but the sharing discount cannot be known until occupancy is final:
 1. **At assignment** (`ACCEPTED`): the fare is frozen as base + distance, with no discount yet.
@@ -342,7 +345,7 @@ Cash or simulated TeslaPay wallet only. No real gateway. A TeslaPay payment is r
 The MVP is accepted when all six required behaviours (SRS §7.3) are demonstrated and green as tests, and the seeded story runs end to end:
 1. Tesla/Bullet capacity can never be exceeded, including two concurrent claims for the last seat.
 2. Invalid state transitions are rejected.
-3. Nusrat's and Rafiq's pooled fares calculate to **34560** and **32400** poysha exactly as in §6.2 (and Shirin's to **36360**).
+3. Nusrat's and Rafiq's pooled fares calculate to **10560** and **8400** poysha exactly as in §6.2 (and Shirin's to **12360**).
 4. A user cannot read or modify another user's ride.
 5. Cancellation rules hold per state, and a cancelled seat returns to the pool.
 6. Two concurrent seat claims cannot corrupt pool capacity.
@@ -420,7 +423,7 @@ One row per user story: which SRS requirement it satisfies, which screen proves 
 | US-R3 individual fare | FR-R3 | D4 | fare unit + e2e | 3-member pool |
 | US-R4 explicit lifecycle | FR-R4, NFR-4 | P3, D5 | state-machine unit | status history |
 | US-R5 reconstruct history | FR-R5, NFR-4 | P4 | history e2e | completed + cancelled rides |
-| US-F1 hand-checkable fare | FR-F1, NFR-6 | P2 | fare unit | 34560 / 32400 |
+| US-F1 hand-checkable fare | FR-F1, NFR-6 | P2 | fare unit | 10560 / 8400 |
 | US-F2 cash / TeslaPay | FR-F3 | P5 | payment e2e | wallet balances |
 | US-F3 no surprise repricing | FR-R3, FR-R5 | P3 | fare-at-start e2e | 3-member pool |
 | US-T1 rating | Rating (optional) | P6 | rating e2e | completed ride |

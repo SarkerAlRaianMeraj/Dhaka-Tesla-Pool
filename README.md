@@ -20,6 +20,8 @@ A ride-pooling MVP: passengers request multi-seat rides, a driver's Tesla can se
 >
 > *Not yet verified:* the page-by-page walkthrough in a GUI browser — this pass drove the container stack through the API and the server-rendered HTML (the login page renders its email and password fields, and the built client bundle carries `http://localhost:3000/api/v1`), but it did not drive the rendered DOM the way the earlier phase passes did. The stack was run on this machine's Docker Desktop, which also has Node and PostgreSQL installed, so NFR-5's exact "Docker-only machine" wording leans on the stack's self-containment — its own `db`, its own images, one command — rather than on a freshly imaged host.
 >
+> *Fares since these records:* the verification notes above quote the fares as they stood when each phase was checked, on a ৳300 base. The base is now ৳60 and multi-seat requests pay per seat (D44), so the same demo trips now price at Tk 105.60 (Nusrat), Tk 84.00 (Rafiq) and Tk 139.50 for Shirin's unpooled estimate.
+>
 > *Security review after Phase 2:* Phases 0–2 were audited once Phase 2 had merged. Three findings were accepted and fixed — the API would start under `NODE_ENV=production` using this repository's placeholder `JWT_SECRET` (D24), the passenger-only role guard had been written but never applied to any endpoint, and two simultaneous cancellations could both succeed and leave duplicate rows in the status history (D25). Each was reproduced against the running system before and after the fix; the cancellation defect was confirmed by firing eight concurrent requests and then by reverting the fix and watching it fail. A global error envelope and rate limiting were considered and deliberately left to Phase 7, and an open-ride cap plus ride-list pagination were deferred because they need a product decision the PRD does not contain. See `AI_USAGE.md`. Both deferred items landed in Phase 7 (D33–D35).
 
 ### Phase 1, for the record
@@ -103,8 +105,8 @@ password: **`DhakaDemo123`**.
 | Role | Email | In the demo |
 |---|---|---|
 | Driver | `jashim@pool.test` | owns Bullet `DHAKA-TAXI-01`, 3 seats, online; a 4.5 average over two ratings |
-| Passenger | `nusrat@pool.test` | a completed pooled trip at Tk 345.60, paid by TeslaPay, rated the driver 5 |
-| Passenger | `rafiq@pool.test` | the second seat in that trip at Tk 324.00, paid in cash, rated 4 |
+| Passenger | `nusrat@pool.test` | a completed pooled trip at Tk 105.60, paid by TeslaPay, rated the driver 5 |
+| Passenger | `rafiq@pool.test` | the second seat in that trip at Tk 84.00, paid in cash, rated 4 |
 | Passenger | `shirin@pool.test` | waiting in a fresh open pool, 1 of 3 seats |
 
 Every number above is produced by the real services — the fares are what the fare
@@ -117,6 +119,32 @@ one-shot Compose service; to run it by hand after a local `npm run migration:run
 cd backend
 SEED_DEMO_SCENARIO=true npm run seed
 ```
+
+## Deploy (Render + Vercel)
+
+The API and its database run on Render, and the web app runs on Vercel. The browser only ever
+talks to the Vercel host: Vercel proxies `/api/v1/*` to Render, so the session cookie
+is first-party and sign-in works in every browser, Safari included (D43).
+
+**1. API and database: Render.** In the Render dashboard choose **New → Blueprint** and
+select this repository. `render.yaml` creates the Postgres database and the API, wires
+`DATABASE_URL` from the database, and generates `JWT_SECRET`. When asked, set
+`CORS_ORIGIN` to your Vercel URL. Every start runs migrations, then the seed, then the
+server. Set `SEED_DEMO_SCENARIO=true` before the first deploy if you want the demo accounts
+below on the live site. Note the service URL, e.g. `https://dhaka-tesla-pool-api.onrender.com`,
+and check `https://<that>/api/v1/health`.
+
+**2. Web app: Vercel.** Import the repository with **Root Directory = `frontend`**, and set
+two environment variables for Production (both are read at build time, so redeploy
+after changing either):
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_API_ENDPOINT` | `/api/v1` |
+| `API_PROXY_TARGET` | the Render service URL from step 1, without `/api/v1` |
+
+The free Render plan sleeps when idle, so the first request after a quiet spell can take
+about a minute.
 
 ## Common commands
 

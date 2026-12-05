@@ -1,59 +1,59 @@
-# Render Blueprint - Deploy with: render blueprint apply
-# Or use render.com dashboard to create services from this config
-# Requires: render CLI (npm i -g @render/cli)
+# Render Blueprint for the API and its database (D43).
+# Create it from the Render dashboard: New > Blueprint > this repository.
+# The web app is deployed separately on Vercel; see README "Deploy".
+
+databases:
+  - name: dhaka-tesla-pool-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "16"
+    databaseName: dhaka_tesla_pool
+    user: dhaka_tesla_pool
+    # Only the API (on Render's private network) connects; no outside address.
+    ipAllowList: []
 
 services:
-  # PostgreSQL Database
-  - type: pserv
-    name: dhaka-tesla-pool-db
-    plan: free
-    region: oregon  # or closest to you
-    postgresMajorVersion: 16
-    databaseName: dhaka_tesla_pool
-    user: postgres
-
-  # Backend API (Docker)
   - type: web
     name: dhaka-tesla-pool-api
     plan: free
     region: oregon
     runtime: docker
+    # Build context is backend/, matching docker-compose.yml.
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    buildCommand: npm run build --prefix backend
-    startCommand: npm run start:prod --prefix backend
+    # Migrations, then the (opt-in) demo seed, then the API. Run in the start
+    # command because a pre-deploy command is not available on the free plan.
+    # Both one-shots are idempotent, so a restart repeats them harmlessly; a
+    # failed migration exits non-zero and the deploy fails instead of serving
+    # an out-of-date schema. --force lets the seed run under NODE_ENV=production
+    # and still does nothing unless SEED_DEMO_SCENARIO is "true".
+    dockerCommand: sh -c "node dist/database/migrate.js run && node dist/database/seed.js --force && exec node dist/main.js"
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "3000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dhaka-tesla-pool-db
+          property: connectionString
       - key: JWT_SECRET
-        sync: false  # Set manually in dashboard
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      # The browser reaches the API through Vercel's same-origin rewrite, so
+      # CORS only matters for a caller that hits Render directly. Set this to
+      # your Vercel URL in the dashboard.
       - key: CORS_ORIGIN
-        value: https://dhaka-tesla-pool.vercel.app,http://localhost:3001
-      - key: SEED_DEMO_SCENARIO
-        value: "false"
+        sync: false
+      # Vercel's rewrite plus Render's load balancer. See D43.
+      - key: TRUST_PROXY
+        value: "2"
       - key: RATE_LIMIT_TTL_MS
         value: "60000"
       - key: RATE_LIMIT_MAX
         value: "120"
-    # DATABASE_URL is auto-injected from the postgres service above
-    # No need to set explicitly
-
-  # Migration runner (one-time)
-  - type: worker
-    name: dhaka-tesla-pool-migrate
-    plan: free
-    region: oregon
-    runtime: docker
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
-    buildCommand: npm run build --prefix backend
-    startCommand: npm run migration:run --prefix backend
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: JWT_SECRET
-        sync: false
-    # Runs once, exits. Use render dashboard to trigger manually.
+      # "true" seeds the public demo accounts (password DhakaDemo123) once.
+      - key: SEED_DEMO_SCENARIO
+        value: "false"

@@ -15,6 +15,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # the browser's view of the API URL is fixed by this argument.
 ARG NEXT_PUBLIC_API_ENDPOINT=http://localhost:3000/api/v1
 ENV NEXT_PUBLIC_API_ENDPOINT=$NEXT_PUBLIC_API_ENDPOINT
+# Optional: proxy /api/v1 to this origin instead (D43). Also read at build time,
+# because rewrites are compiled into the routes manifest.
+ARG API_PROXY_TARGET=
+ENV API_PROXY_TARGET=$API_PROXY_TARGET
 RUN npm run build
 
 FROM node:24-alpine AS runtime

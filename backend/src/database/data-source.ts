@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import 'dotenv/config';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { buildConfiguration } from '../config/configuration';
+import { databaseConnection } from '../config/database-connection';
 import { validateEnv } from '../config/env.validation';
 
 const env = validateEnv(process.env);
@@ -16,11 +17,7 @@ const config = buildConfiguration(env);
 export function buildDataSourceOptions(): DataSourceOptions {
   return {
     type: 'postgres',
-    host: config.database.host,
-    port: config.database.port,
-    username: config.database.username,
-    password: config.database.password,
-    database: config.database.database,
+    ...databaseConnection(config.database),
     ssl: config.database.ssl ? { rejectUnauthorized: false } : false,
     entities: [__dirname + '/../**/*.entity{.ts,.js}'],
     migrations: [__dirname + '/migrations/*{.ts,.js}'],

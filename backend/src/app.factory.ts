@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
@@ -19,12 +20,22 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
  * test-only twin).
  */
 export async function createApp(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
 
   const corsOrigin = config.get<string>('app.corsOrigin');
   if (corsOrigin === undefined) {
     throw new Error('app.corsOrigin must be configured');
+  }
+
+  // D43. Behind Vercel's rewrite and Render's load balancer every request
+  // arrives from a proxy, so without this the rate limiter would key every user
+  // on the same proxy address and throttle them as one. A hop count, never
+  // `true`: `true` believes the left-most X-Forwarded-For entry, which any
+  // client can write for itself to dodge the limit.
+  const trustProxy = config.get<number>('app.trustProxy') ?? 0;
+  if (trustProxy > 0) {
+    app.set('trust proxy', trustProxy);
   }
 
   app.setGlobalPrefix('api/v1');

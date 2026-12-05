@@ -34,8 +34,8 @@ import { User } from '../user/user.entity';
  * those rules and would eventually disagree with the code that enforces them; a
  * demo whose numbers contradict the fare engine is worse than no demo. So the
  * seed boots the real `AppModule` as an application context and calls the same
- * services the API calls. The documented fares — Nusrat ৳345.60, Rafiq ৳324.00,
- * Shirin ৳363.60 (PRD §6.2) — are therefore *produced* here, never written down.
+ * services the API calls. The documented fares — Nusrat ৳105.60, Rafiq ৳84.00,
+ * Shirin ৳123.60 (PRD §6.2) — are therefore *produced* here, never written down.
  *
  * ## The cast is fixed
  *

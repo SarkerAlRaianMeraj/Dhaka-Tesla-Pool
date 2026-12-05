@@ -5,8 +5,10 @@ export type AppConfiguration = {
     env: NodeEnv;
     port: number;
     corsOrigin: string;
+    trustProxy: number;
   };
   database: {
+    url?: string;
     host: string;
     port: number;
     username: string;
@@ -35,8 +37,10 @@ export function buildConfiguration(
       env: env.NODE_ENV,
       port: env.PORT,
       corsOrigin: env.CORS_ORIGIN,
+      trustProxy: env.TRUST_PROXY,
     },
     database: {
+      url: env.DATABASE_URL || undefined,
       host: env.DATABASE_HOST,
       port: env.DATABASE_PORT,
       username: env.DATABASE_USER,

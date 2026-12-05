@@ -4,7 +4,8 @@
  * ```
  * distanceKm     = |x1 - x2| + |y1 - y2|      Manhattan distance on the zone grid
  * distanceCharge = 1500 poysha x distanceKm
- * passengerFare  = 6000 + distanceCharge - poolDiscount
+ * seatFare       = 6000 + distanceCharge - poolDiscount
+ * passengerFare  = seatFare x seatsRequested
  * poolDiscount   = 20% of distanceCharge when the Tesla carries >= 2 passengers
  * ```
  *
@@ -25,8 +26,8 @@
  *    The discount is taken by integer division instead. `20%` is exactly `1/5`, which
  *    is why a divisor is used rather than a percentage constant.
  * 3. The discount belongs on the *distance charge only*. Applying it to the total
- *    gives `35700 * 0.8 = 28560` for Nusrat's trip, which is 6000 poysha below the
- *    published 34560. This is not an edge case - it is wrong for every possible
+ *    gives `11700 * 0.8 = 9360` for Nusrat's trip, which is 1200 poysha below the
+ *    published 10560. This is not an edge case - it is wrong for every possible
  *    fare.
  *
  * `Math.floor` in the discount is a deliberate choice, not an accident. When the
