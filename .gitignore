@@ -36,3 +36,5 @@ Thumbs.db
 
 # R
 *.Rhistory
+# stray tool output
+temp.out
