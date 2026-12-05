@@ -405,6 +405,16 @@ The first deployment attempt (`6c26686`, `62c2fe4`) could not have worked. The A
 - **Why migrations moved into the start command.** Render's pre-deploy command is not offered on the free plan. Both one-shots are idempotent, so a restart repeats them harmlessly, and a failed migration exits non-zero, failing the deploy rather than serving an out-of-date schema. Compose keeps its separate `migrate` and `seed` services.
 - **Cost:** every API call takes one extra hop through Vercel's edge. A caller that bypasses Vercel and hits the Render URL directly has one fewer proxy in front of it, so it can choose the address the limiter sees. That only loosens a coarse backstop (D35); it reaches no data. The hop count is also an assumption about Render's network and should be re-checked if the limiter ever throttles unrelated users together.
 
+### D44 — The base fare is ৳60, and a multi-seat request pays per seat
+
+Commit `6c26686` lowered `BASE_FARE_POYSHA` from 30000 to 6000 and made `estimateFare` multiply the per-seat fare by `seatsRequested`. It shipped inside a deployment commit without a record, so the PRD, the README and the seed's comments went on quoting the ৳300 figures. It is kept as a deliberate product decision and the documents now follow the code.
+
+- **Chosen:** `seatFare = 6000 + distanceCharge − poolDiscount`, `passengerFare = seatFare × seatsRequested`. The distance charge (৳15/km) and the 20%-of-distance pool discount (D23) are unchanged.
+- **Effect of ৳60.** At ৳300 the base was most of every fare: a 2 km hop cost ৳330, of which only ৳30 was distance, so the pooling discount was barely visible. At ৳60 the distance charge and the discount are a much larger share of the price.
+- **Effect of per seat.** Before this, a 3-seat request paid the same as a 1-seat one while taking all three of a Tesla's seats. The price now tracks the capacity a request consumes (D5).
+- **Applied consistently.** The quote, the estimate frozen at request time, and the final fare recomputed at `STARTED` (`PoolService`) all call the same `estimateFare` with the ride's seat count, so the three cannot disagree.
+- **Cost:** rides settled before the change keep their stored poysha, which is correct for money already moved. But the ride view derives the displayed discount from today's base, so a ride priced on the old base shows a wrong discount line. Only databases seeded before `6c26686` hold such rides; a fresh deployment has none.
+
 ## Trade-offs we are knowingly accepting
 
 1. **Denormalised pool capacity (D10):** occupancy can drift from the Tesla's current capacity if a capacity were ever editable. It is fixed at registration, so the drift cannot occur today; a trigger would remove the assumption if that ever changes.
