@@ -118,6 +118,32 @@ cd backend
 SEED_DEMO_SCENARIO=true npm run seed
 ```
 
+## Deploy (Render + Vercel)
+
+The API and its database run on Render, and the web app runs on Vercel. The browser only ever
+talks to the Vercel host: Vercel proxies `/api/v1/*` to Render, so the session cookie
+is first-party and sign-in works in every browser, Safari included (D43).
+
+**1. API and database: Render.** In the Render dashboard choose **New → Blueprint** and
+select this repository. `render.yaml` creates the Postgres database and the API, wires
+`DATABASE_URL` from the database, and generates `JWT_SECRET`. When asked, set
+`CORS_ORIGIN` to your Vercel URL. Every start runs migrations, then the seed, then the
+server. Set `SEED_DEMO_SCENARIO=true` before the first deploy if you want the demo accounts
+below on the live site. Note the service URL, e.g. `https://dhaka-tesla-pool-api.onrender.com`,
+and check `https://<that>/api/v1/health`.
+
+**2. Web app: Vercel.** Import the repository with **Root Directory = `frontend`**, and set
+two environment variables for Production (both are read at build time, so redeploy
+after changing either):
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_API_ENDPOINT` | `/api/v1` |
+| `API_PROXY_TARGET` | the Render service URL from step 1, without `/api/v1` |
+
+The free Render plan sleeps when idle, so the first request after a quiet spell can take
+about a minute.
+
 ## Common commands
 
 | Command | Purpose |
