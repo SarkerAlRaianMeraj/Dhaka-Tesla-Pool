@@ -12,6 +12,7 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { RequestLoggingMiddleware } from './common/middleware/request-logging.middleware';
 import { RATE_LIMIT_MESSAGE } from './common/throttling';
 import { AppConfiguration, buildConfiguration } from './config/configuration';
+import { databaseConnection } from './config/database-connection';
 import { NodeEnv, validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
@@ -37,19 +38,23 @@ export const configurationFactory = (): AppConfiguration =>
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres' as const,
-        host: config.get<string>('database.host'),
-        port: config.get<number>('database.port'),
-        username: config.get<string>('database.username'),
-        password: config.get<string>('database.password'),
-        database: config.get<string>('database.database'),
+        ...databaseConnection(
+          config.getOrThrow<AppConfiguration['database']>('database'),
+        ),
         ssl: (() => {
           const sslEnabled = config.get<boolean>('database.ssl');
           if (!sslEnabled) {
             return false;
           }
-          const rejectUnauthorized = config.get<boolean>('database.sslRejectUnauthorized');
-          const reject = rejectUnauthorized === undefined ? false : rejectUnauthorized;
-          if (config.get<string>('app.env') === 'production' && reject === false) {
+          const rejectUnauthorized = config.get<boolean>(
+            'database.sslRejectUnauthorized',
+          );
+          const reject =
+            rejectUnauthorized === undefined ? false : rejectUnauthorized;
+          if (
+            config.get<string>('app.env') === 'production' &&
+            reject === false
+          ) {
             console.warn(
               '[Database] SSL is enabled but certificate validation is disabled (rejectUnauthorized=false). This is insecure in production.',
             );

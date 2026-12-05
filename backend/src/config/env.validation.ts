@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Max,
   Min,
@@ -59,6 +60,13 @@ export class EnvironmentVariables {
   @Max(65535)
   PORT: number = 3000;
 
+  // A single connection string, as managed hosts (Render, Heroku, Neon) hand it
+  // out. When present it wins over the DATABASE_HOST..DATABASE_NAME group below,
+  // which stays the shape Compose and local development use (D43).
+  @IsOptional()
+  @IsString()
+  DATABASE_URL?: string;
+
   @IsString()
   @IsNotEmpty()
   DATABASE_HOST: string = 'localhost';
@@ -101,6 +109,17 @@ export class EnvironmentVariables {
 
   @IsString()
   CORS_ORIGIN: string = 'http://localhost:3001';
+
+  // How many reverse proxies sit in front of the API (D43). Express then takes
+  // the client address from that many hops back in X-Forwarded-For, which is
+  // what the rate limiter keys on. 0 means "trust none" — the right value when
+  // the API is reached directly, as it is under Compose. Behind Vercel's
+  // rewrite and Render's own load balancer it is 2.
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  TRUST_PROXY: number = 0;
 
   // The global rate limit (D35). Deliberately loose: a coarse backstop for a
   // runaway client, not a WAF. The credentials routes tighten themselves with

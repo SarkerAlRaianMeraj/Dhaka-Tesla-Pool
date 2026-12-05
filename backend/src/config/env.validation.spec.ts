@@ -154,6 +154,7 @@ describe('buildConfiguration', () => {
       env: 'test',
       port: 4100,
       corsOrigin: 'http://localhost:3001',
+      trustProxy: 0,
     });
     expect(config.database).toMatchObject({
       host: 'db',
