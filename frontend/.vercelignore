@@ -1,0 +1,8 @@
+# Local-only files the CLI must never upload to Vercel.
+.env
+.env.*
+!.env.example
+node_modules
+.next
+tsconfig.tsbuildinfo
+*.pdf

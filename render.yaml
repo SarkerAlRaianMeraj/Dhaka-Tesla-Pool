@@ -27,7 +27,9 @@ services:
     # failed migration exits non-zero and the deploy fails instead of serving
     # an out-of-date schema. --force lets the seed run under NODE_ENV=production
     # and still does nothing unless SEED_DEMO_SCENARIO is "true".
-    dockerCommand: sh -c "node dist/database/migrate.js run && node dist/database/seed.js --force && exec node dist/main.js"
+    # Render does not run dockerCommand through a shell, so a `sh -c "a && b"`
+    # chain here runs only its first step; the chain lives in an npm script.
+    dockerCommand: npm run start:deployed
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
