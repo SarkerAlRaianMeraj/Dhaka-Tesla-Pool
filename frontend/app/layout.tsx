@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Chrome } from "@/components/Layout/chrome";
 import { AuthProvider } from "@/lib/auth-context";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /**
  * Figtree for interface text, Outfit for headings and figures.
@@ -33,9 +34,36 @@ const outfit = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Dhaka Tesla Pool",
-  description:
-    "Share a seat. Split the fare. Survive Dhaka traffic. A ride-pooling MVP for passengers, drivers, and the seats in between.",
+  // Absolute base for the canonical link, the sitemap and link-preview images.
+  metadataBase: new URL(SITE_URL),
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "Dhaka Tesla Pool",
+    "Dhaka ride sharing",
+    "ride pooling Dhaka",
+    "shared ride Bangladesh",
+    "Tesla ride Dhaka",
+    "split fare",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    locale: "en_BD",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  // Google Search Console's ownership check. Set GOOGLE_SITE_VERIFICATION on the
+  // host and redeploy; with it unset no tag is rendered.
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 /**
