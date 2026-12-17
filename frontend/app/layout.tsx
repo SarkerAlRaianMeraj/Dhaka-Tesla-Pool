@@ -33,6 +33,22 @@ const outfit = localFont({
   weight: "100 900",
 });
 
+/*
+ * Hind Siliguri, Bengali subset only: the landing's Bangla line, and the fallback
+ * that draws ৳ (U+09F3), which Figtree and Outfit do not have. Latin text never
+ * reaches it, so the Latin subset is not shipped. Local for the same reason as
+ * the two above.
+ */
+const hindSiliguri = localFont({
+  src: [
+    { path: "../public/fonts/hind-siliguri-bengali-500.woff2", weight: "500" },
+    { path: "../public/fonts/hind-siliguri-bengali-600.woff2", weight: "600" },
+  ],
+  variable: "--font-hind-siliguri",
+  display: "swap",
+  adjustFontFallback: false,
+});
+
 export const metadata: Metadata = {
   // Absolute base for the canonical link, the sitemap and link-preview images.
   metadataBase: new URL(SITE_URL),
@@ -87,7 +103,7 @@ const RootLayout = ({ children }: LayoutProps<"/">) => (
   <html
     lang="en"
     data-theme="kinetic"
-    className={`${figtree.variable} ${outfit.variable} h-full antialiased`}
+    className={`${figtree.variable} ${outfit.variable} ${hindSiliguri.variable} h-full antialiased`}
   >
     <body className="flex min-h-full flex-col bg-base-200 text-base-content">
       <AuthProvider>

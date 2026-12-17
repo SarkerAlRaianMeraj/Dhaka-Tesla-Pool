@@ -15,6 +15,7 @@ import { Eyebrow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient, getErrorMessage, isUnauthorized } from "@/lib/apiClient";
 import { useAuth } from "@/lib/auth-context";
+import { parseBookingIntent } from "@/lib/booking-intent";
 import { formatSeats } from "@/lib/format";
 import { usePassengerRides } from "@/lib/use-rides";
 import { useRideBooking } from "@/lib/use-ride-booking";
@@ -175,8 +176,14 @@ const DriverHome = ({ user }: { user: SessionUser }) => {
 const PassengerHome = ({ user }: { user: SessionUser }) => {
   const router = useRouter();
   const goToLogin = useCallback(() => router.replace("/login"), [router]);
+  // A route chosen on the landing page arrives as `?from=&to=&riders=` via
+  // `/login`. Read once: this component only renders in the browser, after the
+  // session check, so `window` is always there.
+  const [intent] = useState(() =>
+    typeof window === "undefined" ? null : parseBookingIntent(window.location.search),
+  );
 
-  const booking = useRideBooking(goToLogin);
+  const booking = useRideBooking(goToLogin, intent);
   const { activeRide, lastRide, error: ridesError } = usePassengerRides(goToLogin);
 
   const { zones, pickupZoneCode, destinationZoneCode, currentQuote, submit } =
