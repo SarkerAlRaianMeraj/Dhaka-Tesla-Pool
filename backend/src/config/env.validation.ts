@@ -143,12 +143,25 @@ export class EnvironmentVariables {
  * Rules that depend on more than one field, which the decorators above cannot
  * express: a value is only wrong in combination with NODE_ENV.
  */
-function validateRelationalRules(env: EnvironmentVariables): string[] {
+function validateRelationalRules(
+  env: EnvironmentVariables,
+  raw: Record<string, unknown>,
+): string[] {
   if (env.NODE_ENV !== NodeEnv.Production) {
     return [];
   }
 
   const problems: string[] = [];
+
+  // The DATABASE_HOST..DATABASE_NAME defaults point at localhost, which is right
+  // for a laptop and never right for a deployment. Without this check a host that
+  // forgot DATABASE_URL boots, retries ECONNREFUSED against its own container,
+  // crashes, and is restarted forever: from outside, an API that never wakes up.
+  if (!isSet(raw.DATABASE_URL) && !isSet(raw.DATABASE_HOST)) {
+    problems.push(
+      `  - DATABASE_URL: missing. In production set DATABASE_URL (on Render, link the database's connection string) or DATABASE_HOST and its companions; the localhost defaults are for development only.`,
+    );
+  }
 
   if (FORBIDDEN_PRODUCTION_SECRETS.includes(env.JWT_SECRET)) {
     problems.push(
@@ -165,6 +178,9 @@ function validateRelationalRules(env: EnvironmentVariables): string[] {
   return problems;
 }
 
+const isSet = (value: unknown): boolean =>
+  typeof value === 'string' && value.trim() !== '';
+
 export function validateEnv(
   config: Record<string, unknown>,
 ): EnvironmentVariables {
@@ -177,7 +193,7 @@ export function validateEnv(
     (error) =>
       `  - ${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`,
   );
-  details.push(...validateRelationalRules(validated));
+  details.push(...validateRelationalRules(validated, config));
 
   // Decorator failures and relational failures are reported together so a
   // misconfigured deployment sees every problem at once, rather than fixing one

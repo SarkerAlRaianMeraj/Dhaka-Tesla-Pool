@@ -117,6 +117,26 @@ describe('validateEnv', () => {
       expect(message).toMatch(/PORT/);
       expect(message).toMatch(/JWT_SECRET/);
     });
+
+    it('refuses to fall back to the localhost database when neither DATABASE_URL nor DATABASE_HOST is set', () => {
+      expect(() =>
+        validateEnv({
+          ...productionEnv,
+          DATABASE_URL: undefined,
+          DATABASE_HOST: undefined,
+        }),
+      ).toThrow(/DATABASE_URL: missing/);
+    });
+
+    it('accepts DATABASE_URL on its own', () => {
+      expect(() =>
+        validateEnv({
+          ...productionEnv,
+          DATABASE_HOST: undefined,
+          DATABASE_URL: 'postgresql://u:p@dpg-x-a/db',
+        }),
+      ).not.toThrow();
+    });
   });
 
   it('still falls back to the development secret outside production', () => {

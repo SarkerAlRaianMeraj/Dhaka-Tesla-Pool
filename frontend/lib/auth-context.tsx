@@ -46,26 +46,47 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** How long the on-load session check may take before the API counts as down. */
+const SESSION_CHECK_TIMEOUT_MS = 10_000;
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isServerUnavailable, setIsServerUnavailable] = useState(false);
+  // Bumped by "Retry" to run the session check again.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     const fetchSession = async (): Promise<void> => {
       try {
-        const response = await apiClient.get<SessionUser>("/auth/me");
-        if (!cancelled) setUser(response.data);
+        // Bounded: a free-tier API that is asleep or crash-looping can hold the
+        // proxied request open indefinitely, and an unbounded wait here was an
+        // endless "Loading…" spinner.
+        const response = await apiClient.get<SessionUser>("/auth/me", {
+          timeout: SESSION_CHECK_TIMEOUT_MS,
+        });
+        if (!cancelled) {
+          setUser(response.data);
+          setIsServerUnavailable(false);
+        }
       } catch (error) {
-        // 401 simply means signed out, which is the normal case on a first visit.
-        // A network failure is also tolerated: the user simply appears signed out
-        // and the next request surfaces the real problem.
-        if (!cancelled && !isUnauthorized(error)) {
+        if (cancelled) return;
+        if (isUnauthorized(error)) {
+          // 401 simply means signed out, the normal case on a first visit.
+          setUser(null);
+          setIsServerUnavailable(false);
+        } else {
+          // Timeout, network failure, 5xx: the API is not answering. Showing the
+          // signed-out UI here would send people to a login form that cannot work.
           console.error(getErrorMessage(error, "Session check failed"));
+          setUser(null);
+          setIsServerUnavailable(true);
         }
       } finally {
+        // Always settles, success or failure, so the loading state cannot stick.
         if (!cancelled) setIsLoading(false);
       }
     };
@@ -74,6 +95,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       cancelled = true;
     };
+  }, [attempt]);
+
+  const retrySession = useCallback(() => {
+    setIsServerUnavailable(false);
+    setIsLoading(true);
+    setAttempt((n) => n + 1);
   }, []);
 
   const login = useCallback(async (data: LoginData): Promise<SessionUser> => {
@@ -179,8 +206,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {isServerUnavailable ? <ServerUnavailable onRetry={retrySession} /> : children}
+    </AuthContext.Provider>
+  );
 };
+
+/**
+ * Shown in place of the page when the session check times out or the API
+ * answers 5xx. Rendering it instead of `children` also keeps the protected
+ * pages' "no user, go to /login" redirects from firing on an outage.
+ */
+const ServerUnavailable = ({ onRetry }: { onRetry: () => void }) => (
+  <main
+    role="alert"
+    className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center"
+  >
+    <p className="text-lg font-semibold">The server is starting up, please try again.</p>
+    <p className="max-w-md text-sm text-base-content/60">
+      The API did not answer in time. On the free hosting tier it can take about a
+      minute to wake up.
+    </p>
+    <button type="button" className="btn btn-primary" onClick={onRetry}>
+      Retry
+    </button>
+  </main>
+);
 
 export const useAuth = (): AuthContextValue => {
   const context = useContext(AuthContext);
