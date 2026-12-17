@@ -11,6 +11,7 @@ import {
 import { AuthShell } from "@/components/Layout/auth-shell";
 import { getErrorMessage } from "@/lib/apiClient";
 import { useAuth } from "@/lib/auth-context";
+import { bookingIntentQuery, parseBookingIntent } from "@/lib/booking-intent";
 import { firstIssue, loginSchema, type LoginData } from "@/lib/schemas";
 
 const LoginPage = () => {
@@ -34,10 +35,17 @@ const LoginPage = () => {
     setError(undefined);
     setPending(true);
     try {
-      await login(data);
+      const user = await login(data);
       // The dashboard decides what to render from the role in the cookie, so
-      // there is no role-specific redirect here to keep in sync.
-      router.push("/dashboard");
+      // there is no role-specific redirect here to keep in sync. A route chosen on
+      // the landing page rides along for a passenger, whose dashboard is the
+      // booking form; a driver has nothing to book, so it is dropped.
+      const intent = parseBookingIntent(window.location.search);
+      router.push(
+        intent && user.role === "passenger"
+          ? `/dashboard${bookingIntentQuery(intent)}`
+          : "/dashboard",
+      );
     } catch (caught) {
       setError(
         getErrorMessage(

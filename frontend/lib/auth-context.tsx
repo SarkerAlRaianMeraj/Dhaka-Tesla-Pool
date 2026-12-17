@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -51,6 +51,7 @@ const SESSION_CHECK_TIMEOUT_MS = 10_000;
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isServerUnavailable, setIsServerUnavailable] = useState(false);
@@ -208,7 +209,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {isServerUnavailable ? <ServerUnavailable onRetry={retrySession} /> : children}
+      {/* The landing never reads the session, so an outage must not cover it. */}
+      {isServerUnavailable && pathname !== "/" ? (
+        <ServerUnavailable onRetry={retrySession} />
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 };

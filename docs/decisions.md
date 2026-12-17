@@ -415,6 +415,16 @@ Commit `6c26686` lowered `BASE_FARE_POYSHA` from 30000 to 6000 and made `estimat
 - **Applied consistently.** The quote, the estimate frozen at request time, and the final fare recomputed at `STARTED` (`PoolService`) all call the same `estimateFare` with the ride's seat count, so the three cannot disagree.
 - **Cost:** rides settled before the change keep their stored poysha, which is correct for money already moved. But the ride view derives the displayed discount from today's base, so a ride priced on the old base shows a wrong discount line. Only databases seeded before `6c26686` hold such rides; a fresh deployment has none.
 
+### D45 — The landing page prices routes in the browser, checked against the server by a test
+
+The rebuilt landing (`docs/landing-reference.html`) has a fare calculator a visitor uses before signing in. `POST /rides/quote` and `GET /zones` both require a session, so the landing cannot ask the server. The dashboard's booking form deliberately never calculates fares in the browser (`useRideBooking`), so this is a knowing exception, limited to the signed-out page.
+
+- **Chosen:** `frontend/lib/landing-config.ts` holds the eight seeded zones and the PRD §6.2 rule (D23, D44), written step for step like `fare.ts`: Manhattan distance, the distance charge rounded once, the discount floored, then multiplied per seat. The calculator shows the shared fare, the fare alone and the difference, and says the final fare is set when the ride starts.
+- **Kept honest by a test:** `backend/src/ride/landing-fare-parity.spec.ts` compares every route and every seat count (1–3), alone and shared, with `estimateFare`. It also compares the zones with the identity migration's seed. A one-poysha change to either side fails it. This is an addition to the unit tests the earlier phases approved, made for the same reason as the matching test: the rule is something a browser pass cannot check.
+- **Rejected:** a public quote endpoint. It would add an unauthenticated route that does nothing but arithmetic, along with rate limiting and an outage path for a page that must render without the API.
+- **The booking hand-off:** "Book this seat" goes to `/login?from=&to=&riders=`. After a passenger signs in, they reach `/dashboard` with the same query, and the booking form uses it as the opening selection when both codes are zones the server lists. A driver lands on the plain dashboard. The price the passenger is charged is still the server's quote.
+- **Cost:** the zone grid lives in two places and the rule in two languages of intent. The test catches drift in either, but only when the backend suite runs.
+
 ## Trade-offs we are knowingly accepting
 
 1. **Denormalised pool capacity (D10):** occupancy can drift from the Tesla's current capacity if a capacity were ever editable. It is fixed at registration, so the drift cannot occur today; a trigger would remove the assumption if that ever changes.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiClient, getErrorMessage, isUnauthorized } from "@/lib/apiClient";
 import { firstIssue, rideRequestSchema } from "@/lib/schemas";
 import type { Ride, RideQuote, Zone } from "@/lib/types";
+import type { BookingIntent } from "@/lib/booking-intent";
 
 /** Tesla capacity is 1-3 seats, so these are the only seat counts the API accepts. */
 export const SEAT_OPTIONS = [1, 2, 3] as const;
@@ -25,7 +26,11 @@ export const SEAT_OPTIONS = [1, 2, 3] as const;
  * stale-response race, where a slow earlier quote can no longer be shown because
  * its key no longer matches.
  */
-export const useRideBooking = (onUnauthorized: () => void) => {
+export const useRideBooking = (
+  onUnauthorized: () => void,
+  /** A route chosen on the landing page, used as the opening selection if it fits. */
+  initial: BookingIntent | null = null,
+) => {
   const [zones, setZones] = useState<Zone[]>([]);
   const [zonesError, setZonesError] = useState<string | undefined>(undefined);
 
@@ -40,7 +45,7 @@ export const useRideBooking = (onUnauthorized: () => void) => {
    */
   const [pickupOverride, setPickupOverride] = useState("");
   const [destinationOverride, setDestinationOverride] = useState("");
-  const [seatsRequested, setSeatsRequested] = useState(1);
+  const [seatsRequested, setSeatsRequested] = useState(initial?.riders ?? 1);
 
   const defaults = useMemo(() => {
     const pickup = zones.find((zone) => zone.name.startsWith("Banani")) ?? zones[0];
@@ -51,8 +56,17 @@ export const useRideBooking = (onUnauthorized: () => void) => {
     return { pickup: pickup?.code ?? "", destination: destination?.code ?? "" };
   }, [zones]);
 
-  const pickupZoneCode = pickupOverride || defaults.pickup;
-  const destinationZoneCode = destinationOverride || defaults.destination;
+  // The landing's route replaces the defaults only when both ends are real zones,
+  // so a stale link cannot leave one end on a code the server does not know.
+  const intentFits =
+    initial !== null &&
+    zones.some((zone) => zone.code === initial.from) &&
+    zones.some((zone) => zone.code === initial.to);
+
+  const pickupZoneCode =
+    pickupOverride || (intentFits ? initial.from : defaults.pickup);
+  const destinationZoneCode =
+    destinationOverride || (intentFits ? initial.to : defaults.destination);
 
   const [quote, setQuote] = useState<{ key: string; data: RideQuote } | null>(null);
   const [quoteError, setQuoteError] = useState<{

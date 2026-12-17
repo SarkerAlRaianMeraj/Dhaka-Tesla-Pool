@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dhaka Tesla Pool landing page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Hind+Siliguri:wght@500;600&family=Outfit:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0f3527}a:hover{color:#1c7a4c}
+a.solid:hover{background:#1c5a43 !important;color:#fff}
+a.light:hover{background:#ffc24a !important}
+button,select{font-family:inherit}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #2a7de1;outline-offset:3px}
+@keyframes dash{to{stroke-dashoffset:-44}}
+@keyframes east{from{transform:translateX(-200px)}to{transform:translateX(1700px)}}
+@keyframes west{from{transform:translateX(1700px)}to{transform:translateX(-200px)}}
+@keyframes metro{from{transform:translateX(-520px)}to{transform:translateX(1800px)}}
+.card{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}.card:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(15,53,39,.13)}
+a.ghost:hover{background:#d6ecdf !important}.swap svg{transition:transform .35s}.swap:hover svg{transform:rotate(180deg)}
+.bob{animation:bob 4s ease-in-out infinite}.pop{animation:pop .35s ease-out}
+@keyframes bob{50%{transform:translateY(-5px)}}@keyframes pop{from{transform:scale(.7)}}
+@keyframes merge{0%{offset-distance:0%}45%,100%{offset-distance:100%}}
+@keyframes shared{0%,38%{offset-distance:0%;opacity:0}46%{offset-distance:0%;opacity:1}88%{offset-distance:100%;opacity:1}100%{offset-distance:100%;opacity:0}}
+@keyframes drop{0%{transform:translateY(-70px)}30%,80%{transform:none}40%{transform:translateY(-10px)}50%{transform:none}100%{transform:translateY(-70px)}}
+@keyframes fromL{0%,100%{transform:translateX(-84px)}35%,82%{transform:none}}@keyframes fromR{0%,100%{transform:translateX(84px)}35%,82%{transform:none}}
+@keyframes tag{0%,32%,88%,100%{transform:scale(0)}42%,80%{transform:scale(1)}}
+@keyframes drive{from{transform:translateX(-130px)}to{transform:translateX(370px)}}@keyframes bump{to{transform:translateY(-2px)}}
+@keyframes ping{from{transform:scale(1);opacity:.6}to{transform:scale(2.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div ref="{{ rootRef }}" style="font-family: Figtree, 'Hind Siliguri', system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: #0f3527; background: #eaf5ef; overflow-x: clip">
+
+<header style="max-width: 1136px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px">
+<a href="#top" style="display: flex; align-items: center; gap: 11px; min-height: 44px; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 17px; text-decoration: none"><span aria-hidden="true" style="display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #0f3527; color: #ffffff; font-weight: 700">T</span>Dhaka Tesla Pool</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; font-size: 15px; font-weight: 500">
+<a href="#route" style="padding: 11px 0; text-decoration: none">The route</a>
+<a href="#fare" style="padding: 11px 0; text-decoration: none">Fare</a>
+<a href="#how" style="padding: 11px 0; text-decoration: none">How it works</a>
+<a class="solid" href="#fare" style="padding: 10px 18px; border-radius: 999px; background: #0f3527; color: #ffffff; font-weight: 600; text-decoration: none">Book a seat</a>
+</nav>
+</header>
+
+<section id="top" aria-label="Hero" style="max-width: 1136px; margin: 0 auto; padding: 36px 20px 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 40px 56px">
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<p lang="bn" style="margin: 0; font-family: 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 17px; line-height: 1.4; color: #1b6b45">একসাথে চলুন, ভাড়া ভাগ করুন</p>
+<h1 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 700; font-size: clamp(38px, 4.1vw, 58px); line-height: 1.03; letter-spacing: -0.02em; text-transform: uppercase">Share a seat.<br>Split the fare.</h1>
+<p style="margin: 0; max-width: 400px; font-size: 16px; color: #3d6152">One Tesla, several riders, one honest split along the route. Every rider who joins makes your seat cheaper.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px">
+<a class="solid" href="#fare" style="display: inline-flex; align-items: center; min-height: 46px; box-sizing: border-box; padding: 0 22px; border-radius: 999px; background: #0f3527; color: #ffffff; font-weight: 600; font-size: 15px; text-decoration: none">Check my fare</a>
+<a class="ghost" href="#how" style="display: inline-flex; align-items: center; min-height: 46px; box-sizing: border-box; padding: 0 22px; border-radius: 999px; border: 1px solid #a9cbb9; background: #f9fdfb; font-weight: 600; font-size: 15px; text-decoration: none">How the pool works</a>
+</div>
+</div>
+<div style="flex: 1.45 1 420px; min-width: 0; position: relative; height: clamp(380px, 32vw, 450px); border-radius: 28px; overflow: hidden; background: #cfe9d9; box-shadow: 0 18px 44px rgba(15, 53, 39, 0.13)">
+<svg viewBox="0 0 760 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Stylised map of Dhaka. A shared Tesla drives from Uttara to Motijheel, picking up riders on the way." style="position: absolute; inset: 0; width: 100%; height: 100%">
+<defs><pattern id="blk" width="92" height="76" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)"><rect x="6" y="6" width="34" height="26" rx="4" fill="#bddfca"></rect><rect x="48" y="6" width="36" height="40" rx="4" fill="#c5e4d1"></rect><rect x="6" y="40" width="34" height="28" rx="4" fill="#c5e4d1"></rect><rect x="48" y="54" width="36" height="14" rx="4" fill="#b4dac3"></rect></pattern></defs>
+<rect width="760" height="560" fill="#cfe9d9"></rect>
+<rect width="760" height="560" fill="url(#blk)"></rect>
+<path d="M-20 470 C90 440 150 500 250 496 S380 540 420 590 L-20 590Z" fill="#8fc9e4"></path>
+<path d="M470 110 C500 150 455 190 486 228 S520 270 496 306" fill="none" stroke="#8fc9e4" stroke-width="26" stroke-linecap="round"></path>
+<path d="M180 300 q40 -34 84 -8 t20 66 q-50 26 -92 4 t-12 -62Z" fill="#8ccb9e"></path>
+<path d="M590 70 q50 -20 84 14 t-10 70 q-56 12 -80 -16 t6 -68Z" fill="#8ccb9e"></path>
+<g fill="none" stroke="#f4fbf7" stroke-width="10" stroke-linecap="round"><path d="M-20 210 C120 190 240 250 350 270 S620 250 790 190"></path><path d="M90 -20 C110 130 60 270 150 420 S240 470 430 350"></path><path d="M290 160 C420 60 560 40 790 30"></path><path d="M560 -20 C540 120 590 260 590 450 S600 520 610 590"></path><path d="M430 350 C560 320 660 350 790 330"></path></g>
+<path d="M170 110 C220 108 264 122 290 160 S318 232 350 270 S392 322 430 350 S548 386 590 450" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round"></path>
+<path ref="{{ pathRef }}" d="M170 110 C220 108 264 122 290 160 S318 232 350 270 S392 322 430 350 S548 386 590 450" fill="none" stroke="#1f9a5b" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 10" style="animation: dash 1.6s linear infinite"></path>
+<g fill="#ffffff" stroke="#0f3527" stroke-width="5"><circle cx="170" cy="110" r="10"></circle><circle cx="290" cy="160" r="10"></circle><circle cx="350" cy="270" r="10"></circle><circle cx="430" cy="350" r="10"></circle></g>
+<circle cx="590" cy="450" r="12" fill="#ffc24a" style="transform-origin: 590px 450px; animation: ping 1.8s ease-out infinite"></circle>
+<circle cx="590" cy="450" r="13" fill="#ffc24a" stroke="#0f3527" stroke-width="5"></circle>
+<g font-family="Outfit, sans-serif" font-size="23" font-weight="600" fill="#0f3527" stroke="#e6f4ec" stroke-width="6" paint-order="stroke" stroke-linejoin="round"><text x="168" y="82" text-anchor="middle">Uttara</text><text x="320" y="152">Airport</text><text x="322" y="292" text-anchor="end">Banani</text><text x="404" y="382" text-anchor="end">Mohakhali</text><text x="566" y="478" text-anchor="end">Motijheel</text></g>
+<g stroke="#ffffff" stroke-width="3" style="transition: opacity .35s; opacity: {{ w1 }}"><path d="M187 156 a15 15 0 0 1 30 0Z" fill="#e4572e"></path><circle cx="202" cy="134" r="9" fill="#e4572e"></circle></g>
+<g stroke="#ffffff" stroke-width="3" style="transition: opacity .35s; opacity: {{ w2 }}"><path d="M325 196 a15 15 0 0 1 30 0Z" fill="#2a6fc9"></path><circle cx="340" cy="174" r="9" fill="#2a6fc9"></circle></g>
+<g stroke="#ffffff" stroke-width="3" style="transition: opacity .35s; opacity: {{ w3 }}"><path d="M383 262 a15 15 0 0 1 30 0Z" fill="#b23a8e"></path><circle cx="398" cy="240" r="9" fill="#b23a8e"></circle></g>
+<g stroke="#ffffff" stroke-width="3" style="transition: opacity .35s; opacity: {{ w4 }}"><path d="M451 326 a15 15 0 0 1 30 0Z" fill="#e08a00"></path><circle cx="466" cy="304" r="9" fill="#e08a00"></circle></g>
+<g ref="{{ carRef }}" transform="translate(170 110)"><path d="M26 -9 L84 -24 L84 24 L26 9Z" fill="#ffe39a" opacity="0.6"></path><rect x="-30" y="-16" width="60" height="32" rx="13" fill="#0f3527" stroke="#ffffff" stroke-width="3"></rect><path d="M6 -11 Q16 0 6 11 L-14 11 Q-19 0 -14 -11Z" fill="#7fc4a3"></path><path d="M23 -11 h4 v5 h-4Z M23 6 h4 v5 h-4Z" fill="#ffe39a"></path><path d="M-28 -10 h3 v5 h-3Z M-28 5 h3 v5 h-3Z" fill="#ff6b4a"></path></g>
+</svg>
+<div class="bob" style="position: absolute; top: 16px; right: 16px; padding: 12px 16px; border-radius: 18px; background: #ffffff; box-shadow: 0 10px 26px rgba(15, 53, 39, 0.16)">
+<div style="font-size: 13px; color: #46695b">Each pays</div>
+<div ref="{{ fareRef }}" style="font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; transform-origin: left center">৳{{ heroFare }}</div>
+</div>
+<div style="position: absolute; left: 16px; bottom: 16px; width: 216px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 14px 16px; border-radius: 18px; background: #ffffff; box-shadow: 0 10px 26px rgba(15, 53, 39, 0.16)">
+<div style="display: flex; gap: 6px">
+<sc-for list="{{ seats }}" as="s" hint-placeholder-count="4">
+<span style="display: grid; place-items: center; width: 34px; height: 34px; box-sizing: border-box; border-radius: 11px; font-size: 14px; font-weight: 700; transition: background .35s; background: {{ s.bg }}; border: 1.5px {{ s.line }}; color: #ffffff">{{ s.mark }}</span>
+</sc-for>
+</div>
+<span ref="{{ sayRef }}" style="font-size: 13px; line-height: 1.35; min-height: 18px; color: #3d6152">{{ status }}</span>
+</div>
+<button type="button" aria-label="{{ playLabel }}" onClick="{{ toggle }}" style="position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: #0f3527; color: #ffffff; cursor: pointer"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M3 2h4v12H3Z M9 2h4v12H9Z" style="display: {{ showPause }}"></path><path d="M4 2l10 6l-10 6Z" style="display: {{ showPlay }}"></path></svg></button>
+</div>
+</section>
+
+<section id="route" aria-label="The route" style="max-width: 1136px; margin: 0 auto; padding: 0 20px 72px; display: flex; flex-wrap: wrap; gap: 18px">
+<article data-rise class="card" style="flex: 2 1 420px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 28px; border-radius: 28px; border: 1px solid #dcebe3; background: #f9fdfb">
+<h2 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 28px; line-height: 1.15">Same direction.<br>Better together.</h2>
+<svg viewBox="0 0 620 220" role="img" aria-label="A rider from Gulshan and a rider from Banani merge into one shared corridor" style="display: block; width: 100%; height: auto; margin: 4px 0">
+<g fill="none" stroke-linecap="round"><path d="M50 52 C180 52 220 112 330 112 H560" stroke="#e0ede6" stroke-width="22"></path><path d="M50 172 C180 172 220 112 330 112" stroke="#e0ede6" stroke-width="22"></path><path d="M50 52 C180 52 220 112 330 112" stroke="#e4572e" stroke-width="3" stroke-dasharray="10 12" style="animation: dash 1.4s linear infinite"></path><path d="M50 172 C180 172 220 112 330 112" stroke="#2a6fc9" stroke-width="3" stroke-dasharray="10 12" style="animation: dash 1.4s linear infinite"></path><path d="M330 112 H560" stroke="#1f9a5b" stroke-width="5" stroke-dasharray="10 12" style="animation: dash 1.4s linear infinite"></path></g>
+<g class="run" style="offset-path: path('M50 52 C180 52 220 112 330 112'); offset-rotate: 0deg; offset-distance: 45%; animation: merge 5s ease-in-out infinite"><circle r="14" fill="#e4572e" stroke="#ffffff" stroke-width="4"></circle></g>
+<g class="run" style="offset-path: path('M50 172 C180 172 220 112 330 112'); offset-rotate: 0deg; offset-distance: 45%; animation: merge 5s ease-in-out infinite"><circle r="14" fill="#2a6fc9" stroke="#ffffff" stroke-width="4"></circle></g>
+<g style="offset-path: path('M330 112 H540'); offset-distance: 45%; animation: shared 5s ease-in-out infinite"><rect x="-32" y="-17" width="64" height="34" rx="14" fill="#0f3527" stroke="#ffffff" stroke-width="3"></rect><circle cx="-9" cy="0" r="8" fill="#e4572e"></circle><circle cx="11" cy="0" r="8" fill="#2a6fc9"></circle></g>
+<circle cx="50" cy="52" r="9" fill="#ffffff" stroke="#0f3527" stroke-width="5"></circle><circle cx="50" cy="172" r="9" fill="#ffffff" stroke="#0f3527" stroke-width="5"></circle><circle cx="566" cy="112" r="11" fill="#ffc24a" stroke="#0f3527" stroke-width="5"></circle>
+<g font-family="Figtree, sans-serif" font-size="16" font-weight="600" fill="#0f3527"><text x="38" y="28">Gulshan</text><text x="38" y="206">Banani</text><text x="445" y="84" text-anchor="middle">Shared corridor</text></g>
+</svg>
+<p style="margin: 0; max-width: 420px; font-size: 15px; color: #46695b">Compatible routes come together in one ride. A shared stretch of road, without the extra detour.</p>
+</article>
+<div style="flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<article data-rise class="card" style="flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px 26px; border-radius: 28px; border: 1px solid #dcebe3; background: #f9fdfb">
+<div style="display: flex; align-items: baseline; gap: 8px; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 18px; color: #46695b"><span>{{ sum }}</span><span style="font-size: 30px; font-weight: 700; color: #0f3527">৳{{ heroFare }}</span></div>
+<div aria-hidden="true" style="height: 10px; border-radius: 99px; background: #e0ede6; overflow: hidden"><div style="height: 100%; border-radius: 99px; background: #1f9a5b; transition: width .6s cubic-bezier(.2,.8,.2,1); width: {{ barW }}"></div></div>
+<h3 style="margin: 6px 0 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 19px; line-height: 1.2">A fair share.</h3>
+<p style="margin: 0; font-size: 15px; color: #46695b">A fare fixed when you request. No surge, no mid-ride surprises.</p>
+</article>
+<article data-rise class="card" style="flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px 26px; border-radius: 28px; border: 1px solid #dcebe3; background: #f9fdfb">
+<div role="img" aria-label="Seats filling in the shared car" style="display: flex; gap: 9px">
+<sc-for list="{{ seats }}" as="s" hint-placeholder-count="4">
+<span style="display: grid; place-items: center; width: 42px; height: 42px; box-sizing: border-box; border-radius: 12px; transition: background .35s, color .35s; background: {{ s.seatBg }}; color: {{ s.seatFg }}; border: 1.5px {{ s.seatLine }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4M4 11a2 2 0 0 1 2 2v2h12v-2a2 2 0 1 1 4 0v3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3a2 2 0 0 1 2-2ZM6 19v2M18 19v2"></path></svg></span>
+</sc-for>
+</div>
+<h3 style="margin: 6px 0 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 19px; line-height: 1.2">Every seat counts.</h3>
+<p style="margin: 0; font-size: 15px; color: #46695b">Your seat is held when you book, so the pool is never overbooked.</p>
+</article>
+</div>
+</section>
+
+<section id="fare" style="max-width: 1136px; margin: 0 auto; padding: 0 20px 72px">
+<div data-rise style="display: flex; flex-wrap: wrap; gap: 28px; padding: clamp(18px, 2.4vw, 28px); border-radius: 32px; border: 1px solid #dcebe3; background: #f9fdfb">
+<div style="flex: 1.15 1 320px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: clamp(4px, 1vw, 14px)">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 30px; line-height: 1.15">Where are you headed?</h2><p style="margin: 0; font-size: 15px; color: #46695b">Pick a route and see your share before you sign in.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<label for="from" style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600">Pickup
+<select id="from" value="{{ from }}" onChange="{{ setFrom }}" style="width: 100%; height: 48px; padding: 0 12px; border: 1px solid #a9cbb9; border-radius: 13px; background: #ffffff; color: #0f3527; font-size: 16px; font-weight: 500"><option value="Uttara">Uttara</option><option value="Airport">Airport</option><option value="Mirpur">Mirpur</option><option value="Banani">Banani</option><option value="Gulshan">Gulshan</option><option value="Mohakhali">Mohakhali</option><option value="Farmgate">Farmgate</option><option value="Dhanmondi">Dhanmondi</option><option value="Motijheel">Motijheel</option></select></label>
+<button type="button" class="swap" aria-label="Swap pickup and drop-off" onClick="{{ swap }}" style="display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 13px; background: #0f3527; color: #ffffff; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"></path></svg></button>
+<label for="to" style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600">Drop-off
+<select id="to" value="{{ to }}" onChange="{{ setTo }}" style="width: 100%; height: 48px; padding: 0 12px; border: 1px solid #a9cbb9; border-radius: 13px; background: #ffffff; color: #0f3527; font-size: 16px; font-weight: 500"><option value="Uttara">Uttara</option><option value="Airport">Airport</option><option value="Mirpur">Mirpur</option><option value="Banani">Banani</option><option value="Gulshan">Gulshan</option><option value="Mohakhali">Mohakhali</option><option value="Farmgate">Farmgate</option><option value="Dhanmondi">Dhanmondi</option><option value="Motijheel">Motijheel</option></select></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="rl" style="font-size: 14px; font-weight: 600">Riders sharing the car</span>
+<div role="group" aria-labelledby="rl" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ riderOpts }}" as="o" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="height: 46px; border: 1px solid #a9cbb9; border-radius: 13px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; background: {{ o.bg }}; color: {{ o.fg }}">{{ o.n }}</button>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 26px; border-radius: 22px; background: #ffc24a">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 15px; font-weight: 600"><span>{{ from }} to {{ to }}</span><span style="font-weight: 500">about {{ km }} km</span></div>
+<div aria-live="polite" style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px"><span style="font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 700; font-size: 60px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">৳{{ shown }}</span><span style="font-size: 15px">your seat</span></div>
+<div style="display: flex; gap: 4px; height: 38px; font-size: 14px">
+<sc-for list="{{ shares }}" as="p" hint-placeholder-count="3">
+<span class="pop" style="flex: 1 1 0; min-width: 0; display: grid; place-items: center; border-radius: 10px; font-weight: 600; color: #ffffff; background: {{ p.bg }}">{{ p.label }}</span>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 15px">{{ saving }}</p>
+<a class="solid" href="https://dhaka-tesla-pool-rose.vercel.app/login" style="display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 999px; background: #0f3527; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none">Book this seat</a>
+<p style="margin: 0; font-size: 13px; color: #4a3a08">Sample fares: ৳100 base plus ৳35 per km, split equally.</p>
+</div>
+</div>
+</section>
+
+<section id="how" style="max-width: 1136px; margin: 0 auto; padding: 0 20px 88px; display: flex; flex-direction: column; gap: 22px">
+<h2 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 30px; line-height: 1.15">How the pool works</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px">
+<article data-rise class="card" style="display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; border: 1px solid #dcebe3; background: #f9fdfb">
+<svg viewBox="0 0 360 180" aria-hidden="true" style="display: block; width: 100%; height: auto; background: #cfe9d9"><rect width="360" height="180" fill="url(#blk)"></rect><path d="M-10 132 C90 108 150 150 220 122 S320 80 370 88" fill="none" stroke="#ffffff" stroke-width="24"></path><path d="M-10 132 C90 108 150 150 220 122 S320 80 370 88" fill="none" stroke="#1f9a5b" stroke-width="4" stroke-dasharray="10 12" style="animation: dash 1.4s linear infinite"></path><circle cx="182" cy="133" r="16" fill="#e4572e" opacity=".35" style="transform-origin: 182px 133px; animation: ping 2.4s ease-out infinite"></circle><g style="animation: drop 2.4s cubic-bezier(.3,0,.4,1) infinite"><path d="M182 133 C160 104 154 94 154 80 a28 28 0 0 1 56 0 C210 94 204 104 182 133Z" fill="#e4572e" stroke="#ffffff" stroke-width="4"></path><circle cx="182" cy="80" r="10" fill="#ffffff"></circle></g></svg>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 22px 26px 26px"><h3 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">Pickup</h3><p style="margin: 0; font-size: 15px; color: #46695b">Set a point along a corridor. The pool meets you there, not at a fixed stop.</p></div>
+</article>
+<article data-rise class="card" style="display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; border: 1px solid #dcebe3; background: #f9fdfb">
+<svg viewBox="0 0 360 180" aria-hidden="true" style="display: block; width: 100%; height: auto; background: #ffd98a"><g style="animation: fromL 4.4s ease-in-out infinite"><circle cx="146" cy="76" r="38" fill="#e4572e" stroke="#ffffff" stroke-width="5"></circle><circle cx="146" cy="66" r="11" fill="#ffffff"></circle><path d="M124 96a22 18 0 0 1 44 0Z" fill="#ffffff"></path></g><g style="animation: fromR 4.4s ease-in-out infinite"><circle cx="214" cy="76" r="38" fill="#2a6fc9" stroke="#ffffff" stroke-width="5"></circle><circle cx="214" cy="66" r="11" fill="#ffffff"></circle><path d="M192 96a22 18 0 0 1 44 0Z" fill="#ffffff"></path></g><g style="transform-origin: 180px 140px; animation: tag 4.4s ease-in-out infinite"><rect x="122" y="122" width="116" height="36" rx="18" fill="#0f3527"></rect><text x="180" y="146" text-anchor="middle" font-family="Figtree, sans-serif" font-size="16" font-weight="600" fill="#ffffff">Fare fixed</text></g></svg>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 22px 26px 26px"><h3 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">Match and price</h3><p style="margin: 0; font-size: 15px; color: #46695b">Compatible riders merge into one ride, with the fare fixed at the moment you request.</p></div>
+</article>
+<article data-rise class="card" style="display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; border: 1px solid #dcebe3; background: #f9fdfb">
+<svg viewBox="0 0 360 180" aria-hidden="true" style="display: block; width: 100%; height: auto; background: #9fd3ea"><circle cx="292" cy="44" r="20" fill="#ffc24a"></circle><g fill="#7fbdd8"><path d="M20 132V70h44v62Z M74 132V46h38v86Z M122 132V82h52v50Z M186 132V58h40v74Z M238 132V88h50v44Z M300 132V74h40v58Z"></path></g><rect y="132" width="360" height="48" fill="#0f3527"></rect><path d="M0 160H360" stroke="#6fae90" stroke-width="3" stroke-dasharray="14 8" style="animation: dash 1s linear infinite"></path><g style="transform: translateX(120px); animation: drive 5.5s cubic-bezier(.45,.05,.55,.95) infinite"><g style="animation: bump .5s ease-in-out infinite alternate"><path d="M4 134 Q3 124 18 122 L34 110 Q38 106 48 106 H66 Q76 106 84 113 L94 121 Q114 123 116 132 Q117 137 110 137 H10 Q4 137 4 134Z" fill="#ffffff"></path><path d="M30 121 L40 112 Q43 110 48 110 H56 V121Z M61 110 H66 Q74 110 79 115 L85 121 H61Z" fill="#1a6b4a"></path></g><circle cx="29" cy="137" r="9" fill="#0a1f17" stroke="#b9d8c8" stroke-width="3"></circle><circle cx="93" cy="137" r="9" fill="#0a1f17" stroke="#b9d8c8" stroke-width="3"></circle></g></svg>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 22px 26px 26px"><h3 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">Ride</h3><p style="margin: 0; font-size: 15px; color: #46695b">A shared seat and a split fare, with the same live status for you and the driver.</p></div>
+</article>
+</div>
+</section>
+
+<footer style="position: relative; background: #0a1f2b; color: #ffffff; overflow: hidden">
+<div style="max-width: 1136px; margin: 0 auto; padding: clamp(64px, 8vw, 112px) clamp(20px, 5.5vw, 80px) 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 22px">
+<h2 style="margin: 0; font-family: Outfit, 'Hind Siliguri', sans-serif; font-weight: 700; font-size: clamp(44px, 6vw, 88px); line-height: 1; letter-spacing: -0.02em">A city in motion.</h2>
+<p style="margin: 0; max-width: 460px; font-size: 20px; color: #c4d6df">Your route is inside it. Share a seat, and keep the city moving.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a class="light" href="https://dhaka-tesla-pool-rose.vercel.app/register" style="display: inline-flex; align-items: center; min-height: 54px; padding: 0 28px; border-radius: 999px; background: #ffffff; color: #0a1f2b; font-size: 18px; font-weight: 600; text-decoration: none">Create account</a>
+<a href="https://dhaka-tesla-pool-rose.vercel.app/login" style="display: inline-flex; align-items: center; min-height: 50px; padding: 0 26px; border-radius: 999px; border: 2px solid #8fb0bf; color: #ffffff; font-size: 18px; font-weight: 600; text-decoration: none">Sign in</a>
+</div>
+</div>
+<svg viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Dhaka skyline at night with a metro train and moving traffic" style="display: block; width: 100%; height: clamp(300px, 25vw, 440px)">
+<defs><pattern id="w1" width="26" height="30" patternUnits="userSpaceOnUse"><rect x="7" y="8" width="10" height="13" fill="#ffc24a"></rect></pattern><pattern id="w2" width="66" height="72" patternUnits="userSpaceOnUse"><rect x="8" y="10" width="12" height="14" fill="#ffd98a"></rect><rect x="40" y="10" width="12" height="14" fill="#35566a"></rect><rect x="8" y="44" width="12" height="14" fill="#35566a"></rect><rect x="40" y="44" width="12" height="14" fill="#ffc24a"></rect></pattern></defs>
+<circle cx="968" cy="58" r="38" fill="#fff1c9"></circle>
+<path d="M0 360V170h90v-40h80v60h70V90h100v70h60v-50h110v80h70V70h90v90h90v-60h100v80h80V110h90v60h70V60h100v110h90v-50h100v70h50v170Z" fill="#12313f"></path>
+<g fill="#1b4254"><path d="M40 360V150h120v210Z M230 360V110h96v250Z M420 360V170h150v190Z M640 360V100h100v260Z M810 360V150h130v210Z M1010 360V120h86v240Z M1200 360V160h150v200Z"></path><path d="M686 100V64h6v36Z M274 110V84h5v26Z M1050 120V88h5v32Z"></path></g>
+<g fill="url(#w2)"><path d="M66 150h92v108H66Z M429 178h126v80H429Z M825 152h99v106H825Z M1221 170h99v88h-99Z"></path></g>
+<g fill="url(#w1)" opacity="0.85"><path d="M234 120h78v138h-78Z M650 120h78v138h-78Z M1014 130h78v128h-78Z"></path></g>
+<rect x="0" y="258" width="1440" height="14" fill="#5d7f90"></rect>
+<g fill="#48697a"><path d="M100 272h26v44h-26Z M340 272h26v44h-26Z M580 272h26v44h-26Z M820 272h26v44h-26Z M1060 272h26v44h-26Z M1300 272h26v44h-26Z"></path></g>
+<g style="transform: translateX(420px); animation: metro 15s linear infinite"><path d="M0 226h430q38 0 52 30H0Z" fill="#e9f2f5"></path><path d="M12 233h52v12H12Z M76 233h52v12H76Z M152 233h52v12h-52Z M216 233h52v12h-52Z M292 233h52v12h-52Z M356 233h52v12h-52Z" fill="#1b4254"></path><path d="M0 249h478l4 7H0Z" fill="#1f9a5b"></path></g>
+<rect x="0" y="312" width="1440" height="48" fill="#061219"></rect>
+<path d="M0 336H1440" stroke="#48697a" stroke-width="2" stroke-dasharray="30 26"></path>
+<g style="transform: translateX(260px); animation: east 11s linear infinite"><path d="M58 322l90 -6v18l-90 -4Z" fill="#ffe39a" opacity=".35"></path><rect width="60" height="13" y="318" rx="6" fill="#ffffff"></rect><path d="M14 318l8 -8h20l9 8Z" fill="#9fc4d4"></path></g>
+<g style="transform: translateX(980px); animation: east 11s linear -5s infinite"><path d="M58 322l90 -6v18l-90 -4Z" fill="#ffe39a" opacity=".35"></path><rect width="60" height="13" y="318" rx="6" fill="#e4572e"></rect><path d="M14 318l8 -8h20l9 8Z" fill="#9fc4d4"></path></g>
+<g style="transform: translateX(640px); animation: west 14s linear -3s infinite"><path d="M2 346l-90 -6v18l90 -4Z" fill="#ffe39a" opacity=".35"></path><rect width="60" height="13" y="342" rx="6" fill="#ffc24a"></rect><path d="M9 342l9 -8h20l8 8Z" fill="#9fc4d4"></path></g>
+<g style="transform: translateX(1240px); animation: west 14s linear -10s infinite"><path d="M2 346l-90 -6v18l90 -4Z" fill="#ffe39a" opacity=".35"></path><rect width="60" height="13" y="342" rx="6" fill="#2a9d66"></rect><path d="M9 342l9 -8h20l8 8Z" fill="#9fc4d4"></path></g>
+</svg>
+<div style="background: #061219"><div style="max-width: 1136px; margin: 0 auto; padding: 20px clamp(20px, 5.5vw, 80px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font-size: 15px; color: #c4d6df"><span>Dhaka Tesla Pool</span><span>Shared-seat Tesla rides across Dhaka</span></div></div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2824}}'>
+const COL = ['#e4572e', '#2a6fc9', '#b23a8e', '#b56a00'];
+const PTS = [[170,110],[290,160],[350,270],[430,350],[590,450]];
+const SAY = ['Nadia gets in at Uttara', 'Rafi joins at the Airport', 'Tania joins at Banani', 'Imran joins. The car is full.', 'Everyone arrives in Motijheel'];
+const KM = { Uttara:[0,0], Airport:[1.2,2.5], Mirpur:[-3.7,7.5], Banani:[0.6,8.5], Gulshan:[2,9], Mohakhali:[0.4,10.3], Farmgate:[-0.9,12.8], Dhanmondi:[-2.3,14.2], Motijheel:[2.3,15.6] };
+const DWELL = 1500, GO = 2100, END = 3600;
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.pathRef = { current: null }; this.carRef = { current: null }; this.fareRef = { current: null }; this.sayRef = { current: null }; this.rootRef = { current: null };
+    this.state = { stop: 0, playing: true, from: 'Uttara', to: 'Motijheel', riders: 3, shown: null };
+    this.t = 0; this.last = 0;
+  }
+  componentDidMount() {
+    this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => { if (this.mq.matches) { this.still(); } };
+    this.mq.addEventListener('change', this.onMq);
+    if (!this.mq.matches && this.rootRef.current && window.IntersectionObserver) {
+      this.io = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach((e, k) => {
+        this.io.unobserve(e.target);
+        e.target.animate([{ opacity: 0, transform: 'translateY(36px)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: k * 110, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      }), { rootMargin: '0px 0px -4% 0px' });
+      this.rootRef.current.querySelectorAll('[data-rise]').forEach((el) => this.io.observe(el));
+    }
+    if (this.mq.matches) this.still();
+    const loop = (now) => { this.raf = requestAnimationFrame(loop); const d = Math.min(60, now - (this.last || now)); this.last = now; if (this.state.playing) { this.t += d; this.place(); } };
+    this.raf = requestAnimationFrame(loop);
+  }
+  componentWillUnmount() {
+    cancelAnimationFrame(this.raf); cancelAnimationFrame(this.tw);
+    if (this.io) this.io.disconnect();
+    this.mq.removeEventListener('change', this.onMq);
+  }
+  componentDidUpdate() {
+    if (this.seen === this.state.stop) return;
+    this.seen = this.state.stop;
+    if (!this.mq || this.mq.matches) return;
+    if (this.fareRef.current) this.fareRef.current.animate([{ transform: 'scale(1.35)', color: '#1f9a5b' }, { transform: 'scale(1)' }], { duration: 500, easing: 'ease-out' });
+    if (this.sayRef.current) this.sayRef.current.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 350 });
+  }
+  still() { this.t = 4 * (DWELL + GO) + 10; this.setState({ playing: false }); this.place(); }
+  place() {
+    const path = this.pathRef.current, car = this.carRef.current;
+    if (!path || !car || !path.getTotalLength) return;
+    if (!this.at) {
+      const L = path.getTotalLength(), best = PTS.map(() => [1e9, 0]);
+      for (let i = 0; i <= 300; i++) { const q = path.getPointAtLength(L * i / 300); PTS.forEach((p, k) => { const d = Math.hypot(q.x - p[0], q.y - p[1]); if (d < best[k][0]) best[k] = [d, L * i / 300]; }); }
+      this.at = best.map((b) => b[1]); this.len = L;
+    }
+    const seg = DWELL + GO, total = 4 * seg + END, t = this.t % total;
+    const i = Math.min(4, Math.floor(t / seg));
+    let s = this.at[i];
+    if (i < 4) { const u = Math.max(0, (t - i * seg - DWELL) / GO), e = u * u * (3 - 2 * u); s += (this.at[i + 1] - s) * e; }
+    const a = path.getPointAtLength(Math.max(0, s - 3)), b = path.getPointAtLength(Math.min(this.len, s + 3)), c = path.getPointAtLength(s);
+    car.setAttribute('transform', 'translate(' + c.x + ' ' + c.y + ') rotate(' + Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + ')');
+    if (i !== this.state.stop) this.setState({ stop: i });
+  }
+  quote(s) {
+    const a = KM[s.from], b = KM[s.to];
+    const km = Math.max(1, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) * 1.25));
+    const total = 100 + 35 * km;
+    return { km, total, each: Math.ceil(total / s.riders) };
+  }
+  change(patch) {
+    const before = this.state.shown ?? this.quote(this.state).each;
+    const target = this.quote({ ...this.state, ...patch }).each;
+    cancelAnimationFrame(this.tw);
+    if (this.mq && this.mq.matches) { this.setState({ ...patch, shown: target }); return; }
+    this.setState({ ...patch, shown: before });
+    let t0 = 0;
+    const step = (n) => { t0 = t0 || n; const u = Math.min(1, (n - t0) / 450), e = 1 - Math.pow(1 - u, 3); this.setState({ shown: Math.round(before + (target - before) * e) }); if (u < 1) this.tw = requestAnimationFrame(step); };
+    this.tw = requestAnimationFrame(step);
+  }
+  renderVals() {
+    const s = this.state, n = Math.min(4, s.stop + 1), q = this.quote(s);
+    const wait = (k) => (n >= k ? 0 : 1);
+    return {
+      pathRef: this.pathRef, carRef: this.carRef, fareRef: this.fareRef, sayRef: this.sayRef, rootRef: this.rootRef, n, barW: (100 / n) + '%',
+      w1: wait(1), w2: wait(2), w3: wait(3), w4: wait(4),
+      seats: ['N', 'R', 'T', 'I'].map((m, i) => ({ mark: i < n ? m : '', bg: i < n ? COL[i] : 'transparent', line: i < n ? 'solid ' + COL[i] : 'dashed #7fa994', seatBg: i < n ? '#0f3527' : 'transparent', seatFg: i < n ? '#ffffff' : '#46695b', seatLine: i < n ? 'solid #0f3527' : 'dashed #7fa994' })),
+      status: SAY[s.stop], heroFare: Math.ceil(800 / n),
+      playLabel: s.playing ? 'Pause animation' : 'Play animation', showPause: s.playing ? 'inline' : 'none', showPlay: s.playing ? 'none' : 'inline', sum: '৳800 ÷ ' + n + ' =',
+      toggle: () => this.setState({ playing: !s.playing }),
+      from: s.from, to: s.to, km: q.km, shown: s.shown ?? q.each,
+      setFrom: (e) => { const v = e.target.value; this.change(v === s.to ? { from: v, to: s.from } : { from: v }); },
+      setTo: (e) => { const v = e.target.value; this.change(v === s.from ? { to: v, from: s.to } : { to: v }); },
+      swap: () => this.change({ from: s.to, to: s.from }),
+      riderOpts: [1, 2, 3, 4].map((k) => ({ n: k, on: k === s.riders, bg: k === s.riders ? '#0f3527' : '#ffffff', fg: k === s.riders ? '#ffffff' : '#0f3527', pick: () => this.change({ riders: k }) })),
+      shares: Array.from({ length: s.riders }, (_, i) => ({ bg: i ? COL[i] : '#0f3527', label: i ? '৳' + q.each : 'You' })),
+      saving: s.riders === 1 ? 'Riding alone, you pay the whole ৳' + q.total + '. Add a rider to split it.' : 'You save ৳' + (q.total - q.each) + ' compared with riding alone.'
+    };
+  }
+}
+</script>
+</body>
+</html>
